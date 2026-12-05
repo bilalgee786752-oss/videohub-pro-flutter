@@ -1245,7 +1245,7 @@ if (showSearchPage) {
               onPressed: () {
   Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => const Scaffold(
+       builder: (_) => Scaffold(
         appBar: AppBar(
           title: Text('Shorts'),
         ),
