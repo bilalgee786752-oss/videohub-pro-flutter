@@ -1243,12 +1243,19 @@ if (showSearchPage) {
               ),
               label: const Text('Shorts'),
               onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Short videos section coming next.'),
-                  ),
-                );
-              },
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => const Scaffold(
+        appBar: AppBar(
+          title: Text('Shorts'),
+        ),
+        body: SafeArea(
+          child: ClipsTab(),
+        ),
+      ),
+    ),
+  );
+},
             ),
           ],
         ),
