@@ -1236,29 +1236,28 @@ if (showSearchPage) {
               onSelected: (_) {},
             ),
             const SizedBox(width: 10),
-            ActionChip(
-              avatar: const Icon(
-                Icons.play_circle_outline,
-                size: 18,
-              ),
-              label: const Text('Shorts'),
-              onPressed: () {
-  Navigator.of(context).push(
-    MaterialPageRoute(
-       builder: (_) => Scaffold(
-        appBar: AppBar(
-          title: Text('Shorts'),
-        ),
-        body: SafeArea(
-          child: ClipsTab(),
+            
+ActionChip(
+  avatar: const Icon(
+    Icons.play_circle_outline,
+    size: 18,
+  ),
+  label: const Text('Shorts'),
+  onPressed: () {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Shorts'),
+          ),
+          body: const SafeArea(
+            child: ClipsTab(),
+          ),
         ),
       ),
-    ),
-  );
-},
-            ),
-          ],
-        ),
+    );
+  },
+),
 
         const SizedBox(height: 16),
 
