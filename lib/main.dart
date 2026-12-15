@@ -1256,11 +1256,12 @@ ActionChip(
         ),
       ),
     );
-  },
+    },
 ),
+          ],
+        ),
 
         const SizedBox(height: 16),
-
         if (isSearching)
           const Center(
             child: Padding(
