@@ -1398,6 +1398,7 @@ const SizedBox(height: 20),
               ),
             );
           }),
+          
           const SizedBox(height: 12),
 
           Center(
@@ -1429,10 +1430,9 @@ const SizedBox(height: 20),
               ),
             ),
         ],
+      ),
+    );
 
-        
-
-              ],
       ),
 );
   }
