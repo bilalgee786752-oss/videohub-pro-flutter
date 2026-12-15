@@ -1412,28 +1412,28 @@ const SizedBox(height: 20),
             ),
           ),
 
-if (nextPageToken != null &&
-    nextPageToken!.isNotEmpty)
-  Center(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: ElevatedButton(
-        onPressed: isLoadingMore
-            ? null
-            : () => searchYouTube(
-                  searchText,
-                  loadMore: true,
+          if (nextPageToken != null &&
+              nextPageToken!.isNotEmpty)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ElevatedButton(
+                  onPressed: isLoadingMore
+                      ? null
+                      : () => searchYouTube(
+                            searchText,
+                            loadMore: true,
+                          ),
+                  child: isLoadingMore
+                      ? const CircularProgressIndicator()
+                      : const Text('Load More Videos'),
                 ),
-        child: isLoadingMore
-            ? const CircularProgressIndicator()
-            : const Text('Load More Videos'),
+              ),
+            ),
+        ],
       ),
-    ),
-  ),
-],
-),
-);
-}
+    );
+  }
         }
 class YouTubePlayerScreen extends StatefulWidget {
   const YouTubePlayerScreen({
