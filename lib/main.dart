@@ -1138,31 +1138,22 @@ if (showSearchPage) {
   child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        TextField(
+TextField(
   controller: searchController,
   readOnly: true,
   onTap: () {
     setState(() => showSearchPage = true);
   },
-  onChanged: (value) {
-    setState(() => searchText = value);
-  },
-  onSubmitted: submitSearchOrUrl,
-          decoration: InputDecoration(
-            hintText: 'Search videos or enter URL...',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.arrow_forward),
-              onPressed: () =>
-                  submitSearchOrUrl(searchController.text),
-            ),
-            filled: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
+  decoration: InputDecoration(
+    hintText: 'Search videos or enter URL...',
+    prefixIcon: const Icon(Icons.search),
+    filled: true,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide.none,
+    ),
+  ),
+),
 
         const SizedBox(height: 18),
 
