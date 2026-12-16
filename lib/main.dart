@@ -2290,7 +2290,32 @@ class _ClipsTabState extends State<ClipsTab>
     tabController.dispose();
     super.dispose();
   }
-
+Widget _platformButton(
+  String name,
+  IconData icon,
+  String url,
+) {
+  return InkWell(
+    onTap: () => openPlatform(url),
+    borderRadius: BorderRadius.circular(12),
+    child: Container(
+      width: 145,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 34),
+          const SizedBox(height: 8),
+          Text(name),
+        ],
+      ),
+    ),
+  );
+}
   Widget emptyClips(String title, String message) {
     return Center(
       child: Column(
