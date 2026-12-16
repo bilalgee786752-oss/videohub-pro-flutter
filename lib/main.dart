@@ -709,29 +709,43 @@ bool isLoadingMore = false;
   'meri zindagi hai tu',
   'naat',
 ];
-  final List<Map<String, dynamic>> shortcuts = [
+final List<Map<String, dynamic>> shortcuts = [
   {
-    'name': 'YouTube Shorts',
+    'name': 'YouTube',
     'icon': Icons.play_circle_fill,
-    'url': 'https://www.youtube.com/shorts',
+    'url': 'https://www.youtube.com',
   },
   {
-    'name': 'Instagram Reels',
-    'icon': Icons.camera_alt,
-    'url': 'https://www.instagram.com/reels/',
-  },
-  {
-    'name': 'Facebook Reels',
+    'name': 'Facebook',
     'icon': Icons.facebook,
-    'url': 'https://www.facebook.com/reel/',
+    'url': 'https://www.facebook.com',
   },
   {
-    'name': 'TikTok',
-    'icon': Icons.music_video,
-    'url': 'https://www.tiktok.com/',
+    'name': 'WhatsApp',
+    'icon': Icons.chat,
+    'url': 'https://www.whatsapp.com',
+  },
+  {
+    'name': 'Instagram',
+    'icon': Icons.camera_alt,
+    'url': 'https://www.instagram.com',
+  },
+  {
+    'name': 'Google',
+    'icon': Icons.language,
+    'url': 'https://www.google.com',
+  },
+  {
+    'name': 'Dailymotion',
+    'icon': Icons.ondemand_video,
+    'url': 'https://www.dailymotion.com',
+  },
+  {
+    'name': 'More Sites',
+    'icon': Icons.apps,
+    'url': 'https://www.google.com',
   },
 ];
-
 
   
   @override
