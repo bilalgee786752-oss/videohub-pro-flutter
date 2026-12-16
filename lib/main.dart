@@ -1415,6 +1415,7 @@ const SizedBox(height: 20),
                             searchText,
                             loadMore: true,
                           ),
+                  
                   child: isLoadingMore
                       ? const CircularProgressIndicator()
                       : const Text('Load More Videos'),
@@ -1422,10 +1423,14 @@ const SizedBox(height: 20),
               ),
             ),
         ],
+        ],
       ),
     );
   }
-        }
+}
+
+class YouTubePlayerScreen extends StatefulWidget {
+
 class YouTubePlayerScreen extends StatefulWidget {
   const YouTubePlayerScreen({
     super.key,
