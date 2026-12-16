@@ -710,32 +710,27 @@ bool isLoadingMore = false;
   'naat',
 ];
   final List<Map<String, dynamic>> shortcuts = [
-    {
-      'name': 'YouTube',
-      'icon': Icons.play_circle_fill,
-      'url': 'https://www.youtube.com',
-    },
-    {
-      'name': 'WhatsApp',
-      'icon': Icons.chat,
-      'url': 'https://www.whatsapp.com',
-    },
-    {
-      'name': 'Facebook',
-      'icon': Icons.facebook,
-      'url': 'https://www.facebook.com',
-    },
-    {
-      'name': 'Instagram',
-      'icon': Icons.camera_alt,
-      'url': 'https://www.instagram.com',
-    },
-    {
-      'name': 'Sites',
-      'icon': Icons.language,
-      'url': 'https://www.google.com',
-    },
-  ];
+  {
+    'name': 'YouTube Shorts',
+    'icon': Icons.play_circle_fill,
+    'url': 'https://www.youtube.com/shorts',
+  },
+  {
+    'name': 'Instagram Reels',
+    'icon': Icons.camera_alt,
+    'url': 'https://www.instagram.com/reels/',
+  },
+  {
+    'name': 'Facebook Reels',
+    'icon': Icons.facebook,
+    'url': 'https://www.facebook.com/reel/',
+  },
+  {
+    'name': 'TikTok',
+    'icon': Icons.music_video,
+    'url': 'https://www.tiktok.com/',
+  },
+];
 
 
   
