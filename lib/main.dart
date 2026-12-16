@@ -2358,10 +2358,39 @@ class _ClipsTabState extends State<ClipsTab>
           child: TabBarView(
             controller: tabController,
             children: [
-              emptyClips(
-                'For You',
-                'Recommended short videos will appear here.',
-              ),
+              ListView(
+  padding: const EdgeInsets.all(16),
+  children: [
+    const Text(
+      'Explore Platforms',
+      style: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+    const SizedBox(height: 16),
+    Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        _platformButton('YouTube', Icons.play_circle_fill,
+            'https://www.youtube.com'),
+        _platformButton('Facebook', Icons.facebook,
+            'https://www.facebook.com'),
+        _platformButton('WhatsApp', Icons.chat,
+            'https://www.whatsapp.com'),
+        _platformButton('Instagram', Icons.camera_alt,
+            'https://www.instagram.com'),
+        _platformButton('Google', Icons.language,
+            'https://www.google.com'),
+        _platformButton('Dailymotion', Icons.ondemand_video,
+            'https://www.dailymotion.com'),
+        _platformButton('TikTok', Icons.music_video,
+            'https://www.tiktok.com'),
+      ],
+    ),
+  ],
+),
               emptyClips(
                 'Following',
                 'Videos from followed creators will appear here.',
