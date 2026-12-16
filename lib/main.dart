@@ -2296,7 +2296,13 @@ Widget _platformButton(
   String url,
 ) {
   return InkWell(
-    onTap: () => openPlatform(url),
+  onTap: () async {
+  final uri = Uri.parse(url);
+  await launchUrl(
+    uri,
+    mode: LaunchMode.externalApplication,
+  );
+},
     borderRadius: BorderRadius.circular(12),
     child: Container(
       width: 145,
