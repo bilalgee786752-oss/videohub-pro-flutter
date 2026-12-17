@@ -2296,11 +2296,14 @@ Widget _platformButton(
   String url,
 ) {
   return InkWell(
-  onTap: () async {
-  final uri = Uri.parse(url);
-  await launchUrl(
-    uri,
-    mode: LaunchMode.externalApplication,
+  onTap: () {
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => PlatformWebViewScreen(
+        url: url,
+        title: name,
+      ),
+    ),
   );
 },
     borderRadius: BorderRadius.circular(12),
