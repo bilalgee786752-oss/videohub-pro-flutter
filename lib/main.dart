@@ -2465,8 +2465,7 @@ Widget _platformButton(
             'https://www.youtube.com'),
         _platformButton('Facebook', Icons.facebook,
             'https://www.facebook.com'),
-        _platformButton('WhatsApp', Icons.chat,
-            'https://www.whatsapp.com'),
+        
         _platformButton('Instagram', Icons.camera_alt,
             'https://www.instagram.com'),
         _platformButton('Google', Icons.language,
