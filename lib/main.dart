@@ -2489,16 +2489,16 @@ Widget _platformButton(
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(10),
-        leading: Image.network(
-          video['thumbnail'] ?? '',
-          width: 110,
-          height: 75,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) =>
-              const Icon(Icons.video_library, size: 45),
-        ),
+      leading: SizedBox(
+  width: 90,
+  height: 160,
+  child: Image.network(
+    video['thumbnail'] ?? '',
+    fit: BoxFit.cover,
+    errorBuilder: (_, __, ___) =>
+        const Icon(Icons.video_library, size: 45),
+  ),
+),
         title: Text(
           video['title'] ?? '',
           maxLines: 2,
