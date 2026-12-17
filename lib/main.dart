@@ -1261,10 +1261,7 @@ Wrap(
   }).toList(),
 ),
 const SizedBox(height: 16),
-              selected: true,
-              onSelected: (_) {},
-            ),
-            const SizedBox(width: 10),
+              
             
 ActionChip(
   avatar: const Icon(
