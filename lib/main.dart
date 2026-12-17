@@ -1262,6 +1262,9 @@ Wrap(
 ),
 const SizedBox(height: 16),
 
+ActionChip(
+  avatar: const Icon(
+    Icons.play_circle_outline,
     size: 18,
   ),
   label: const Text('Shorts'),
@@ -1274,14 +1277,14 @@ const SizedBox(height: 16),
           ),
           body: SafeArea(
             child: ClipsTab(
-  videos: searchResults,
-  onVideoTap: openVideo,
-),
+              videos: searchResults,
+              onVideoTap: openVideo,
+            ),
           ),
         ),
       ),
     );
-    },
+  },
 ),
   
 
@@ -1436,7 +1439,7 @@ const SizedBox(height: 20),
             ),
           ),
 
-          if (nextPageToken != null &&
+                    if (nextPageToken != null &&
               nextPageToken!.isNotEmpty)
             Center(
               child: Padding(
@@ -1448,20 +1451,18 @@ const SizedBox(height: 20),
                             searchText,
                             loadMore: true,
                           ),
-                  
-                  
                   child: isLoadingMore
                       ? const CircularProgressIndicator()
                       : const Text('Load More Videos'),
                 ),
               ),
-            ),                ],
+            ),
         ],
       ),
     );
   }
-}
         }
+        
 
 class YouTubePlayerScreen extends StatefulWidget {
 
