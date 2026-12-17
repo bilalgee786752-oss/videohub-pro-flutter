@@ -2486,27 +2486,36 @@ Widget _platformButton(
 
     final video = shortVideos[index];;
 
-    return Card(
+        return Card(
       margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias,
-      leading: SizedBox(
-  width: 90,
-  height: 160,
-  child: Image.network(
-    video['thumbnail'] ?? '',
-    fit: BoxFit.cover,
-    errorBuilder: (_, __, ___) =>
-        const Icon(Icons.video_library, size: 45),
-  ),
-),
-        title: Text(
-          video['title'] ?? '',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(video['channel'] ?? ''),
-        onTap: () => widget.onVideoTap(video['id'] ?? ''),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 90,
+            height: 160,
+            child: Image.network(
+              video['thumbnail'] ?? '',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) =>
+                  const Icon(Icons.video_library, size: 45),
+            ),
+          ),
+          Expanded(
+            child: ListTile(
+              title: Text(
+                video['title'] ?? '',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(video['channel'] ?? ''),
+              onTap: () =>
+                  widget.onVideoTap(video['id'] ?? ''),
+            ),
+          ),
+        ],
       ),
+    );
     );
   },
 ),
