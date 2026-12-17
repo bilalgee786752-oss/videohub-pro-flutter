@@ -1280,7 +1280,10 @@ ActionChip(
             title: const Text('Shorts'),
           ),
           body: const SafeArea(
-            child: ClipsTab(),
+            child: ClipsTab(
+  videos: searchResults,
+  onVideoTap: openVideo,
+),
           ),
         ),
       ),
