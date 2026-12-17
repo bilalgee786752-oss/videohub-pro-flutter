@@ -2473,18 +2473,18 @@ Widget _platformButton(
             children: [
               ListView.builder(
   padding: const EdgeInsets.all(12),
-  itemCount: widget.videos.isEmpty ? 1 : widget.videos.length,
+  itemCount: shortVideos.isEmpty ? 1 : shortVideos.length,
   itemBuilder: (context, index) {
-    if (widget.videos.isEmpty) {
+    if (shortVideos.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(30),
-          child: Text('No videos available'),
+          child: Text('No short videos available'),
         ),
       );
     }
 
-    final video = widget.videos[index];
+    final video = shortVideos[index];;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
