@@ -2447,37 +2447,44 @@ Widget _platformButton(
           child: TabBarView(
             controller: tabController,
             children: [
-              ListView(
-  padding: const EdgeInsets.all(16),
-  children: [
-    const Text(
-      'Explore Platforms',
-      style: TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.bold,
+              ListView.builder(
+  padding: const EdgeInsets.all(12),
+  itemCount: widget.videos.isEmpty ? 1 : widget.videos.length,
+  itemBuilder: (context, index) {
+    if (widget.videos.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(30),
+          child: Text('No videos available'),
+        ),
+      );
+    }
+
+    final video = widget.videos[index];
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(10),
+        leading: Image.network(
+          video['thumbnail'] ?? '',
+          width: 110,
+          height: 75,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) =>
+              const Icon(Icons.video_library, size: 45),
+        ),
+        title: Text(
+          video['title'] ?? '',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(video['channel'] ?? ''),
+        onTap: () => widget.onVideoTap(video['id'] ?? ''),
       ),
-    ),
-    const SizedBox(height: 16),
-    Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        _platformButton('YouTube', Icons.play_circle_fill,
-            'https://www.youtube.com'),
-        _platformButton('Facebook', Icons.facebook,
-            'https://www.facebook.com'),
-        
-        _platformButton('Instagram', Icons.camera_alt,
-            'https://www.instagram.com'),
-        _platformButton('Google', Icons.language,
-            'https://www.google.com'),
-        _platformButton('Dailymotion', Icons.ondemand_video,
-            'https://www.dailymotion.com'),
-        _platformButton('TikTok', Icons.music_video,
-            'https://www.tiktok.com'),
-      ],
-    ),
-  ],
+    );
+  },
 ),
               emptyClips(
                 'Following',
