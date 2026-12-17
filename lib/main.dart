@@ -2317,7 +2317,25 @@ class _ClipsTabState extends State<ClipsTab>
   ];
 
   String selectedCategory = 'All';
+int _durationSeconds(String value) {
+  final match = RegExp(
+    r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$',
+  ).firstMatch(value);
 
+  if (match == null) return 999999;
+
+  final hours = int.tryParse(match.group(1) ?? '0') ?? 0;
+  final minutes = int.tryParse(match.group(2) ?? '0') ?? 0;
+  final seconds = int.tryParse(match.group(3) ?? '0') ?? 0;
+
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+List<Map<String, String>> get shortVideos {
+  return widget.videos.where((video) {
+    return _durationSeconds(video['duration'] ?? '') <= 180;
+  }).toList();
+}
   @override
   void initState() {
     super.initState();
