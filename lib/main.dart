@@ -1228,10 +1228,39 @@ TextField(
 
         const SizedBox(height: 18),
 
-        Row(
-          children: [
-            ChoiceChip(
-              label: const Text('All'),
+const Align(
+  alignment: Alignment.centerLeft,
+  child: Text(
+    'Explore Categories',
+    style: TextStyle(
+      fontSize: 20,
+      fontWeight: FontWeight.bold,
+    ),
+  ),
+),
+const SizedBox(height: 12),
+Wrap(
+  spacing: 8,
+  runSpacing: 8,
+  children: [
+    'Entertainment',
+    'Music',
+    'Comedy',
+    'Sports',
+    'Education',
+    'Gaming',
+    'News',
+  ].map((category) {
+    return ActionChip(
+      label: Text(category),
+      onPressed: () {
+        searchController.text = category;
+        searchYouTube(category);
+      },
+    );
+  }).toList(),
+),
+const SizedBox(height: 16),
               selected: true,
               onSelected: (_) {},
             ),
