@@ -1261,11 +1261,7 @@ Wrap(
   }).toList(),
 ),
 const SizedBox(height: 16),
-              
-            
-ActionChip(
-  avatar: const Icon(
-    Icons.play_circle_outline,
+
     size: 18,
   ),
   label: const Text('Shorts'),
