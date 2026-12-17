@@ -1276,7 +1276,7 @@ ActionChip(
           appBar: AppBar(
             title: const Text('Shorts'),
           ),
-          body: const SafeArea(
+          body: SafeArea(
             child: ClipsTab(
   videos: searchResults,
   onVideoTap: openVideo,
@@ -1461,7 +1461,6 @@ const SizedBox(height: 20),
                 ),
               ),
             ),
-        ],
         ],
       ),
     );
