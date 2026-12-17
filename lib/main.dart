@@ -1459,11 +1459,12 @@ const SizedBox(height: 20),
                       : const Text('Load More Videos'),
                 ),
               ),
-            ),
-                ],
+            ),                ],
+        ],
       ),
     );
   }
+}
         }
 
 class YouTubePlayerScreen extends StatefulWidget {
