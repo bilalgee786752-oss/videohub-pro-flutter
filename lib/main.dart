@@ -2516,7 +2516,7 @@ Widget _platformButton(
         ],
       ),
     );
-    );
+    
   },
 ),
               emptyClips(
