@@ -2413,7 +2413,29 @@ Widget _platformButton(
             ],
           ),
         ),
-        TabBar(
+        SizedBox(
+  height: 100,
+  child: ListView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    children: [
+      _platformButton('YouTube', Icons.play_circle_fill,
+          'https://www.youtube.com'),
+      _platformButton('Facebook', Icons.facebook,
+          'https://www.facebook.com'),
+      _platformButton('WhatsApp', Icons.chat,
+          'https://www.whatsapp.com'),
+      _platformButton('Instagram', Icons.camera_alt,
+          'https://www.instagram.com'),
+      _platformButton('Google', Icons.language,
+          'https://www.google.com'),
+      _platformButton('Dailymotion', Icons.ondemand_video,
+          'https://www.dailymotion.com'),
+      _platformButton('TikTok', Icons.music_video,
+          'https://www.tiktok.com'),
+    ],
+  ),
+),TabBar(
           controller: tabController,
           isScrollable: true,
           tabs: const [
