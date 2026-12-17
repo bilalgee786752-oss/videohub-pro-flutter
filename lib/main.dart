@@ -2287,7 +2287,14 @@ class EmptyTab extends StatelessWidget {
       );
 }
 class ClipsTab extends StatefulWidget {
-  const ClipsTab({super.key});
+  const ClipsTab({
+    super.key,
+    required this.videos,
+    required this.onVideoTap,
+  });
+
+  final List<Map<String, String>> videos;
+  final Future<void> Function(String) onVideoTap;
 
   @override
   State<ClipsTab> createState() => _ClipsTabState();
