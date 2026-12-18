@@ -2310,13 +2310,7 @@ class ClipsTab extends StatefulWidget {
 }
   
 
-  @override
-  State<ClipsTab> createState() => _ClipsTabState();
-  }re<void> Function(String) onVideoTap;
 
-  @override
-  State<ClipsTab> createState() => _ClipsTabState();
-}
 
 class _ClipsTabState extends State<ClipsTab>
     with SingleTickerProviderStateMixin {
