@@ -27,10 +27,10 @@ jobs:
       
       - name: Configure media permissions
         run: |
-          python3 - <<'PY'
+                    python3 - <<'PY'
           from pathlib import Path
 
-                    path = Path("android/app/src/main/AndroidManifest.xml")
+          path = Path("android/app/src/main/AndroidManifest.xml")
           content = path.read_text()
 
           content = content.replace(
