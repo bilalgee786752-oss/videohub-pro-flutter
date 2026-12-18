@@ -697,10 +697,13 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
   String searchText = '';
-  bool showSearchPage = false;
-  bool isSearching = false;
-  String? searchError;
+Timer? suggestionTimer;
+List<String> searchSuggestions = [];
+bool isLoadingSuggestions = false;
 
+bool showSearchPage = false;
+bool isSearching = false;
+String? searchError;
   List<Map<String, String>> searchResults = [];
 String? nextPageToken;
 bool isLoadingMore = false;
