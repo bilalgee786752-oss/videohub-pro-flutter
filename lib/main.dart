@@ -814,7 +814,62 @@ final List<Map<String, dynamic>> shortcuts = [
       await searchYouTube(text);
     }
   }
+void updateSearchSuggestions(String value) {
+  suggestionTimer?.cancel();
 
+  final query = value.trim();
+
+  if (query.isEmpty) {
+    setState(() {
+      searchSuggestions = [];
+      isLoadingSuggestions = false;
+    });
+    return;
+  }
+
+  suggestionTimer = Timer(
+    const Duration(milliseconds: 350),
+    () async {
+      if (!mounted) return;
+
+      setState(() => isLoadingSuggestions = true);
+
+      try {
+        final response = await youtubeDio.get(
+          'https://suggestqueries.google.com/complete/search',
+          queryParameters: {
+            'client': 'firefox',
+            'ds': 'yt',
+            'q': query,
+          },
+        );
+
+        final data = response.data;
+        final suggestions = data is List && data.length > 1
+            ? (data[1] as List)
+                .map((item) => item.toString())
+                .take(8)
+                .toList()
+            : <String>[];
+
+        if (!mounted || searchController.text.trim() != query) {
+          return;
+        }
+
+        setState(() {
+          searchSuggestions = suggestions;
+          isLoadingSuggestions = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          searchSuggestions = [];
+          isLoadingSuggestions = false;
+        });
+      }
+    },
+  );
+}
   Future<void> searchYouTube(String value, {bool loadMore = false}) async {
     final query = value.trim();
 
