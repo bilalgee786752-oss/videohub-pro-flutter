@@ -1114,9 +1114,10 @@ nextPageToken = data['nextPageToken']?.toString();
                   child: TextField(
                     controller: searchController,
                     autofocus: true,
-                    onChanged: (value) {
-                      setState(() => searchText = value);
-                    },
+                  onChanged: (value) {
+  setState(() => searchText = value);
+  updateSearchSuggestions(value);
+},
                     onSubmitted: (value) async {
                       await searchYouTube(value);
                       if (mounted) {
