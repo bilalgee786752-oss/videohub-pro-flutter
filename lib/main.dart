@@ -2403,6 +2403,7 @@ class _ClipsTabState extends State<ClipsTab>
   ];
 
   String selectedCategory = 'All';
+  String selectedPlatform = 'YouTube';
 int _durationSeconds(String value) {
   final match = RegExp(
     r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$',
