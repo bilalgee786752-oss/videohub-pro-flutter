@@ -30,7 +30,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          path = Path("android/app/src/main/AndroidManifest.xml")
+                    path = Path("android/app/src/main/AndroidManifest.xml")
           content = path.read_text()
 
           content = content.replace(
@@ -39,7 +39,7 @@ jobs:
               1
           )
 
-                    permissions = """
+          permissions = """
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
