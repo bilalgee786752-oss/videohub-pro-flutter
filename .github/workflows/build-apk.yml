@@ -25,9 +25,9 @@ jobs:
         run: flutter create --platforms=android .
 
       
-      - name: Configure media permissions
+            - name: Configure media permissions
         run: |
-                    python3 - <<'PY'
+          python3 - <<'PY'
           from pathlib import Path
 
           path = Path("android/app/src/main/AndroidManifest.xml")
@@ -57,7 +57,6 @@ jobs:
 
           path.write_text(content)
           PY
-
       - name: Check Flutter version
         run: flutter --version
       - name: Install dependencies
