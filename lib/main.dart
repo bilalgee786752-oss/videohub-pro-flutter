@@ -2436,25 +2436,27 @@ List<Map<String, String>> get shortVideos {
 Widget _platformButton(
   String name,
   IconData icon,
-  String url,
 ) {
+  final bool isSelected = selectedPlatform == name;
+
   return InkWell(
-  onTap: () {
-  Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => PlatformWebViewScreen(
-        url: url,
-        title: name,
-      ),
-    ),
-  );
-},
+    onTap: () {
+      setState(() {
+        selectedPlatform = name;
+        tabController.animateTo(0);
+      });
+    },
     borderRadius: BorderRadius.circular(12),
     child: Container(
       width: 145,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.grey.shade300,
+          width: isSelected ? 2 : 1,
+        ),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
