@@ -844,7 +844,7 @@ final List<Map<String, dynamic>> shortcuts = [
          'part': 'snippet',
 'type': 'video',
 'videoEmbeddable': 'true',
-'videoDuration': 'short',
+
 'maxResults': 20,
 'order': query.toLowerCase() == 'trending'
     ? 'viewCount'
