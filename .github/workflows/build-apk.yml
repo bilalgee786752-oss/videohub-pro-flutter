@@ -25,7 +25,7 @@ jobs:
         run: flutter create --platforms=android .
 
       
-            - name: Configure media permissions
+      - name: Configure media permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
