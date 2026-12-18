@@ -21,7 +21,10 @@ const String youtubeApiKey = String.fromEnvironment(
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  runApp(VideoHubProApp(prefs: prefs));
+    await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
+runApp(VideoHubProApp(prefs: prefs));
 }
 
 class DownloadItem {
