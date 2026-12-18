@@ -1154,39 +1154,57 @@ nextPageToken = data['nextPageToken']?.toString();
               ],
             ),
           ),
-          const Divider(),
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Hot Searches',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: hotSearches
-                .where((item) => searchText.isEmpty ||
-                    item.toLowerCase().contains(
-                      searchText.toLowerCase(),
-                    ))
-                .map((item) => ActionChip(
-                      label: Text(item),
-                      onPressed: () async {
-                        searchController.text = item;
-                        await searchYouTube(item);
-                        if (mounted) {
-                          setState(() => showSearchPage = false);
-                        }
-                      },
-                    ))
-                .toList(),
+          if (searchText.trim().isNotEmpty) ...[
+  if (isLoadingSuggestions)
+    const Padding(
+      padding: EdgeInsets.all(16),
+      child: CircularProgressIndicator(),
+    ),
+  ...searchSuggestions.map(
+    (item) => ListTile(
+      leading: const Icon(Icons.search),
+      title: Text(item),
+      onTap: () async {
+        searchController.text = item;
+        searchText = item;
+        await searchYouTube(item);
+        if (mounted) {
+          setState(() => showSearchPage = false);
+        }
+      },
+    ),
+  ),
+] else ...[
+  const Padding(
+    padding: EdgeInsets.all(16),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        'Hot Searches',
+        style: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ),
+  ),
+  Wrap(
+    spacing: 10,
+    runSpacing: 10,
+    children: hotSearches.map(
+      (item) => ActionChip(
+        label: Text(item),
+        onPressed: () async {
+          searchController.text = item;
+          await searchYouTube(item);
+          if (mounted) {
+            setState(() => showSearchPage = false);
+          }
+        },
+      ),
+    ).toList(),
+  ),
+],
           ),
         ],
       ),
