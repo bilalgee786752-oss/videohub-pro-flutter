@@ -2298,10 +2298,21 @@ class ClipsTab extends StatefulWidget {
     super.key,
     required this.videos,
     required this.onVideoTap,
+    this.onLoadMore,
   });
 
   final List<Map<String, String>> videos;
   final Future<void> Function(String) onVideoTap;
+  final Future<void> Function()? onLoadMore;
+
+  @override
+  State<ClipsTab> createState() => _ClipsTabState();
+}
+  
+
+  @override
+  State<ClipsTab> createState() => _ClipsTabState();
+  }re<void> Function(String) onVideoTap;
 
   @override
   State<ClipsTab> createState() => _ClipsTabState();
