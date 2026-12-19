@@ -663,7 +663,7 @@ void handleHomeScroll() {
     searchYouTube(searchText, loadMore: true);
   }
 }
-  @
+  
   final Dio youtubeDio = Dio();
     final stt.SpeechToText speech = stt.SpeechToText();
   bool isListening = false;
