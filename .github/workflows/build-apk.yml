@@ -1,4 +1,3 @@
-
 name: Build VideoHub Pro Android APK
 
 on:
@@ -24,6 +23,46 @@ jobs:
 
       - name: Generate Android files
         run: flutter create --platforms=android .
+
+      - name: Configure Firebase Gradle plugins
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings = Path("android/settings.gradle.kts")
+          app = Path("android/app/build.gradle.kts")
+
+          if not settings.exists():
+              settings = Path("android/settings.gradle")
+          if not app.exists():
+              app = Path("android/app/build.gradle")
+
+          def add_plugin(path, plugin_line):
+              content = path.read_text()
+              if "com.google.gms.google-services" in content:
+                  return
+              match = re.search(r'plugins\s*\{', content)
+              if not match:
+                  raise RuntimeError(f"plugins block missing: {path}")
+              end = content.find("}", match.end())
+              if end == -1:
+                  raise RuntimeError(f"plugins block incomplete: {path}")
+              content = content[:end] + "    " + plugin_line + "\n" + content[end:]
+              path.write_text(content)
+
+          add_plugin(
+              settings,
+              'id("com.google.gms.google-services") version "4.6.0" apply false'
+          )
+          add_plugin(
+              app,
+              'id("com.google.gms.google-services")'
+          )
+
+          if not Path("android/app/google-services.json").exists():
+              raise RuntimeError("google-services.json missing")
+          PY
 
       - name: Create Android debug keystore
         run: |
