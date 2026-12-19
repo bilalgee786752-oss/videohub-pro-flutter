@@ -161,6 +161,7 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   final Dio dio = Dio();
   final Map<DownloadItem, CancelToken> cancelTokens = {};
   int activeDownloads = 0;
+  int maxConcurrentDownloads = 2;
   bool loaded = false;
   bool processingQueue = false;
 
@@ -288,7 +289,7 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   void _processQueue() {
     if (processingQueue || !loaded) return;
     processingQueue = true;
-    while (activeDownloads < 2) {
+    while (activeDownloads < maxConcurrentDownloads) {
       final index = items.indexWhere((item) => item.status == 'Queued');
       if (index == -1) break;
       final item = items[index];
@@ -613,7 +614,8 @@ class _PlatformWebViewScreenState
   @override
   void initState() {
     super.initState();
-
+maxConcurrentDownloads =
+    widget.prefs.getInt('maxConcurrentDownloads') ?? 2;
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..loadRequest(Uri.parse(widget.url));
