@@ -2305,6 +2305,28 @@ final ValueChanged<int> onMaxConcurrentDownloadsChanged;
             style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 20),
+
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(
+                child: Icon(Icons.person_outline),
+              ),
+              title: const Text('Sign In / Create Account'),
+              subtitle: const Text(
+                'Sign in to manage your account',
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Account sign-in will be available soon.'),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+
           SwitchListTile(
             title: const Text('Dark mode'),
             subtitle: const Text('Use the premium dark appearance'),
