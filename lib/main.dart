@@ -649,7 +649,20 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   final TextEditingController searchController =
       TextEditingController();
+final ScrollController homeScrollController =
+    ScrollController();
 
+void handleHomeScroll() {
+  if (!homeScrollController.hasClients) return;
+
+  if (homeScrollController.position.pixels >=
+          homeScrollController.position.maxScrollExtent - 300 &&
+      !isLoadingMore &&
+      nextPageToken != null &&
+      nextPageToken!.isNotEmpty) {
+    searchYouTube(searchText, loadMore: true);
+  }
+}
   final Dio youtubeDio = Dio();
     final stt.SpeechToText speech = stt.SpeechToText();
   bool isListening = false;
