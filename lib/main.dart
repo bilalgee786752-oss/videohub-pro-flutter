@@ -1322,56 +1322,64 @@ const Align(
 ),
 const SizedBox(height: 12),
 
-Wrap(
-  spacing: 8,
-  runSpacing: 8,
-  children: [
-    ActionChip(
-      avatar: const Icon(Icons.play_circle_outline, size: 18),
-      label: const Text('Shorts'),
-      onPressed: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text('Shorts')),
-              body: SafeArea(
-                child: ClipsTab(
-                  videos: searchResults,
-                  onVideoTap: openVideo,
+
+SingleChildScrollView(
+  scrollDirection: Axis.horizontal,
+  child: Row(
+    children: [
+      ActionChip(
+        avatar: const Icon(Icons.play_circle_outline, size: 18),
+        label: const Text('Shorts'),
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Shorts')),
+                body: SafeArea(
+                  child: ClipsTab(
+                    videos: searchResults,
+                    onVideoTap: openVideo,
+                  ),
                 ),
               ),
             ),
+          );
+        },
+      ),
+      const SizedBox(width: 8),
+      ActionChip(
+        label: const Text('All'),
+        onPressed: () {
+          searchController.clear();
+          searchYouTube('trending');
+        },
+      ),
+      const SizedBox(width: 8),
+      ...[
+        'Entertainment',
+        'Music',
+        'Comedy',
+        'Sports',
+        'Education',
+        'Gaming',
+        'News',
+      ].map((category) {
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ActionChip(
+            label: Text(category),
+            onPressed: () {
+              searchController.text = category;
+              searchYouTube(category);
+            },
           ),
         );
-      },
-    ),
-    ActionChip(
-      label: const Text('All'),
-      onPressed: () {
-        searchController.clear();
-        searchYouTube('trending');
-      },
-    ),
-    ...[
-      'Entertainment',
-      'Music',
-      'Comedy',
-      'Sports',
-      'Education',
-      'Gaming',
-      'News',
-    ].map((category) {
-      return ActionChip(
-        label: Text(category),
-        onPressed: () {
-          searchController.text = category;
-          searchYouTube(category);
-        },
-      );
-    }),
-  ],
+      }),
+    ],
+  ),
 ),
 const SizedBox(height: 16),
+,
 
   
 
