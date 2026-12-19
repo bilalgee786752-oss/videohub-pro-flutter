@@ -2325,6 +2325,32 @@ final ValueChanged<int> onMaxConcurrentDownloadsChanged;
                 if (value != null) onLightStyleChanged(value);
               },
             ),
+          
+          const Divider(),
+          const ListTile(
+            leading: Icon(Icons.download_outlined),
+            title: Text('Download settings'),
+            subtitle: Text('Control simultaneous downloads'),
+          ),
+          ListTile(
+            title: const Text('Simultaneous downloads'),
+            subtitle: const Text('Maximum 5 downloads at a time'),
+            trailing: DropdownButton<int>(
+              value: maxConcurrentDownloads,
+              items: List.generate(
+                5,
+                (index) => DropdownMenuItem<int>(
+                  value: index + 1,
+                  child: Text('${index + 1}'),
+                ),
+              ),
+              onChanged: (value) {
+                if (value != null) {
+                  onMaxConcurrentDownloadsChanged(value);
+                }
+              },
+            ),
+          ),
           const Divider(),
           const ListTile(
             leading: Icon(Icons.privacy_tip_outlined),
