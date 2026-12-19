@@ -652,6 +652,11 @@ class _HomeTabState extends State<HomeTab> {
 final ScrollController homeScrollController =
     ScrollController();
 
+
+  
+  final Dio youtubeDio = Dio();
+    final stt.SpeechToText speech = stt.SpeechToText();
+  bool isListening = false;
 void handleHomeScroll() {
   if (!homeScrollController.hasClients) return;
 
@@ -663,11 +668,6 @@ void handleHomeScroll() {
     searchYouTube(searchText, loadMore: true);
   }
 }
-  
-  final Dio youtubeDio = Dio();
-    final stt.SpeechToText speech = stt.SpeechToText();
-  bool isListening = false;
-
   Future<void> startVoiceSearch() async {
   final available = await speech.initialize(
     onStatus: (status) {
