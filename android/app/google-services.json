@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "271867766134",
+    "project_id": "videohub-pro-b01ae",
+    "storage_bucket": "videohub-pro-b01ae.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:271867766134:android:e479d8ba150635a8ef8657",
+        "android_client_info": {
+          "package_name": "com.example.videohub_pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCkIzKLyu7cekwJxggqT5fczinf7LiiMRQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
