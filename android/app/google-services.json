@@ -12,7 +12,20 @@
           "package_name": "com.example.videohub_pro"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "271867766134-i99luu319ch5oholckoh1c9bhpj3urrt.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.videohub_pro",
+            "certificate_hash": "63c5aae24edb63cf9686bbeeec8fa30d2af1d656"
+          }
+        },
+        {
+          "client_id": "271867766134-aat74sgrjljr0q3sqtfnhbctk2j6fula.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCkIzKLyu7cekwJxggqT5fczinf7LiiMRQ"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "271867766134-aat74sgrjljr0q3sqtfnhbctk2j6fula.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
