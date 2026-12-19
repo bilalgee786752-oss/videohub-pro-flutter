@@ -2285,6 +2285,8 @@ class SettingsTab extends StatelessWidget {
     required this.lightStyle,
     required this.onDarkModeChanged,
     required this.onLightStyleChanged,
+    required this.maxConcurrentDownloads,
+    required this.onMaxConcurrentDownloadsChanged,
   });
 
   final bool darkMode;
