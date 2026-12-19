@@ -2335,14 +2335,11 @@ final ValueChanged<int> onMaxConcurrentDownloadsChanged;
                 ),
               );
             },
-            icon: const Text(
-              'G',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF4285F4),
-              ),
-            ),
+icon: Image.asset(
+  'assets/images/g-logo.png',
+  width: 24,
+  height: 24,
+),
             label: const Text('Continue with Google'),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(double.infinity, 50),
