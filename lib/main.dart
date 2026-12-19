@@ -168,6 +168,8 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   @override
   void initState() {
     super.initState();
+    maxConcurrentDownloads =
+    widget.prefs.getInt('maxConcurrentDownloads') ?? 2;
     _loadItems();
   }
 
@@ -614,8 +616,7 @@ class _PlatformWebViewScreenState
   @override
   void initState() {
     super.initState();
-maxConcurrentDownloads =
-    widget.prefs.getInt('maxConcurrentDownloads') ?? 2;
+
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..loadRequest(Uri.parse(widget.url));
