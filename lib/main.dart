@@ -518,29 +518,30 @@ void _setMaxConcurrentDownloads(int value) {
     final completed =
         items.where((item) => item.status == 'Completed').toList();
     final pages = [
-      HomeTab(
-  onExplore: () => setState(() => selectedTab = 1),
-  onDownloads: () => setState(() => selectedTab = 2),
-  onLibrary: () => setState(() => selectedTab = 3),
-),
-ExploreTab(onAdd: () => setState(() => selectedTab = 2)),
-DownloadsTab(
-        items: items,
-        onOpen: _openDownload,
-        onPause: _pauseItem,
-        onResume: _resumeItem,
-        onDelete: _deleteItem,
-        onAdd: _showAddDialog,
-      ),
-      LibraryTab(downloads: completed),
-      SettingsTab(
-  darkMode: widget.darkMode,
-  lightStyle: widget.lightStyle,
-  onDarkModeChanged: widget.onDarkModeChanged,
-  onLightStyleChanged: widget.onLightStyleChanged,
-  maxConcurrentDownloads: maxConcurrentDownloads,
-  onMaxConcurrentDownloadsChanged: _setMaxConcurrentDownloads,
-),
+  HomeTab(
+    onExplore: () => setState(() => selectedTab = 1),
+    onDownloads: () => setState(() => selectedTab = 2),
+    onLibrary: () => setState(() => selectedTab = 3),
+  ),
+  ExploreTab(onAdd: () => setState(() => selectedTab = 2)),
+  DownloadsTab(
+    items: items,
+    onOpen: _openDownload,
+    onPause: _pauseItem,
+    onResume: _resumeItem,
+    onDelete: _deleteItem,
+    onAdd: _showAddDialog,
+  ),
+  LibraryTab(downloads: completed),
+  SettingsTab(
+    darkMode: widget.darkMode,
+    lightStyle: widget.lightStyle,
+    onDarkModeChanged: widget.onDarkModeChanged,
+    onLightStyleChanged: widget.onLightStyleChanged,
+    maxConcurrentDownloads: maxConcurrentDownloads,
+    onMaxConcurrentDownloadsChanged: _setMaxConcurrentDownloads,
+  ),
+];
 
     return Scaffold(
       appBar: AppBar(
