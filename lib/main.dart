@@ -1240,7 +1240,8 @@ if (showSearchPage) {
     await searchYouTube(query);
   },
   child: ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      controller: homeScrollController,
+padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
 TextField(
   controller: searchController,
