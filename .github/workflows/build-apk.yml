@@ -9,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -21,9 +22,21 @@ jobs:
         with:
           channel: stable
 
-      
       - name: Generate Android files
         run: flutter create --platforms=android .
+
+      - name: Create Android debug keystore
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias AndroidDebugKey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Generate SHA-1 fingerprint
         run: |
@@ -31,8 +44,6 @@ jobs:
           chmod +x gradlew
           ./gradlew signingReport
 
-
-      
       - name: Configure media permissions
         run: |
           python3 - <<'PY'
@@ -65,8 +76,10 @@ jobs:
 
           path.write_text(content)
           PY
+
       - name: Check Flutter version
         run: flutter --version
+
       - name: Install dependencies
         run: flutter pub get
 
