@@ -21,15 +21,16 @@ jobs:
         with:
           channel: stable
 
+      
       - name: Generate Android files
-        
+        run: flutter create --platforms=android .
+
       - name: Generate SHA-1 fingerprint
         run: |
           cd android
           chmod +x gradlew
           ./gradlew signingReport
 
-        run: flutter create --platforms=android .
 
       
       - name: Configure media permissions
