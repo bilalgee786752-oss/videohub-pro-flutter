@@ -663,6 +663,11 @@ void handleHomeScroll() {
     searchYouTube(searchText, loadMore: true);
   }
 }
+  @override
+void initState() {
+  super.initState();
+  homeScrollController.addListener(handleHomeScroll);
+}
   final Dio youtubeDio = Dio();
     final stt.SpeechToText speech = stt.SpeechToText();
   bool isListening = false;
