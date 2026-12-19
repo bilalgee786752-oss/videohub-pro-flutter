@@ -702,6 +702,8 @@ List<String> searchSuggestions = [];
 bool isLoadingSuggestions = false;
 
 bool showSearchPage = false;
+  bool showVoiceSearchPage = false;
+
 bool isSearching = false;
 String? searchError;
   List<Map<String, String>> searchResults = [];
