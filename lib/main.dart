@@ -2293,7 +2293,8 @@ class SettingsTab extends StatelessWidget {
   final String lightStyle;
   final ValueChanged<bool> onDarkModeChanged;
   final ValueChanged<String> onLightStyleChanged;
-
+final int maxConcurrentDownloads;
+final ValueChanged<int> onMaxConcurrentDownloadsChanged;
   @override
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.all(20),
