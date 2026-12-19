@@ -2327,6 +2327,50 @@ final ValueChanged<int> onMaxConcurrentDownloadsChanged;
           ),
           const SizedBox(height: 16),
 
+          OutlinedButton.icon(
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Google sign-in will be available soon.'),
+                ),
+              );
+            },
+            icon: const Text(
+              'G',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF4285F4),
+              ),
+            ),
+            label: const Text('Continue with Google'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Email sign-in will be available soon.'),
+                ),
+              );
+            },
+            icon: const Icon(Icons.email_outlined),
+            label: const Text('Continue with Email'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
           SwitchListTile(
             title: const Text('Dark mode'),
             subtitle: const Text('Use the premium dark appearance'),
