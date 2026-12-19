@@ -287,7 +287,13 @@ class _VideoHubHomeState extends State<VideoHubHome> {
     await _saveItems();
     _processQueue();
   }
-
+void _setMaxConcurrentDownloads(int value) {
+  setState(() {
+    maxConcurrentDownloads = value;
+  });
+  widget.prefs.setInt('maxConcurrentDownloads', value);
+  _processQueue();
+}
   void _processQueue() {
     if (processingQueue || !loaded) return;
     processingQueue = true;
