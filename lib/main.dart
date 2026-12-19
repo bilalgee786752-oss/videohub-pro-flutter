@@ -534,12 +534,13 @@ DownloadsTab(
       ),
       LibraryTab(downloads: completed),
       SettingsTab(
-        darkMode: widget.darkMode,
-        lightStyle: widget.lightStyle,
-        onDarkModeChanged: widget.onDarkModeChanged,
-        onLightStyleChanged: widget.onLightStyleChanged,
-      ),
-    ];
+  darkMode: widget.darkMode,
+  lightStyle: widget.lightStyle,
+  onDarkModeChanged: widget.onDarkModeChanged,
+  onLightStyleChanged: widget.onLightStyleChanged,
+  maxConcurrentDownloads: maxConcurrentDownloads,
+  onMaxConcurrentDownloadsChanged: _setMaxConcurrentDownloads,
+),
 
     return Scaffold(
       appBar: AppBar(
