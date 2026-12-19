@@ -663,11 +663,7 @@ void handleHomeScroll() {
     searchYouTube(searchText, loadMore: true);
   }
 }
-  @override
-void initState() {
-  super.initState();
-  homeScrollController.addListener(handleHomeScroll);
-}
+  @
   final Dio youtubeDio = Dio();
     final stt.SpeechToText speech = stt.SpeechToText();
   bool isListening = false;
@@ -776,13 +772,14 @@ final List<Map<String, dynamic>> shortcuts = [
   @override
   void initState() {
     super.initState();
-
+homeScrollController.addListener(handleHomeScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       searchYouTube('trending');
     });
   }
   @override
   void dispose() {
+    homeScrollController.dispose();
     searchController.dispose();
     youtubeDio.close();
     super.dispose();
