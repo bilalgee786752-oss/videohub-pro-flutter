@@ -2600,6 +2600,16 @@ icon: Image.asset(
               },
             ),
           ),
+          SwitchListTile(
+  title: const Text('Wi-Fi Only'),
+  subtitle: Text(
+    wifiOnly
+        ? 'Downloads only on Wi-Fi'
+        : 'Mobile data is allowed',
+  ),
+  value: wifiOnly,
+  onChanged: onWifiOnlyChanged,
+),
           const Divider(),
           const ListTile(
             leading: Icon(Icons.privacy_tip_outlined),
