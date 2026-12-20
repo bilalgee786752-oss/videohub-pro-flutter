@@ -703,8 +703,10 @@ void _setMaxConcurrentDownloads(int value) {
     onDarkModeChanged: widget.onDarkModeChanged,
     onLightStyleChanged: widget.onLightStyleChanged,
     maxConcurrentDownloads: maxConcurrentDownloads,
-    onMaxConcurrentDownloadsChanged: _setMaxConcurrentDownloads,
-    onGoogleSignIn: _signInWithGoogle,
+onMaxConcurrentDownloadsChanged: _setMaxConcurrentDownloads,
+wifiOnly: wifiOnly,
+onWifiOnlyChanged: _setWifiOnly,
+onGoogleSignIn: _signInWithGoogle,
   ),
 ];
 
