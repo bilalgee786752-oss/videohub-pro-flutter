@@ -2352,14 +2352,16 @@ class SettingsTab extends StatelessWidget {
     required this.onLightStyleChanged,
     required this.maxConcurrentDownloads,
     required this.onMaxConcurrentDownloadsChanged,
+    required this.onGoogleSignIn,
   });
 
   final bool darkMode;
   final String lightStyle;
   final ValueChanged<bool> onDarkModeChanged;
   final ValueChanged<String> onLightStyleChanged;
-final int maxConcurrentDownloads;
-final ValueChanged<int> onMaxConcurrentDownloadsChanged;
+  final int maxConcurrentDownloads;
+  final ValueChanged<int> onMaxConcurrentDownloadsChanged;
+  final VoidCallback onGoogleSignIn;
   @override
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.all(20),
