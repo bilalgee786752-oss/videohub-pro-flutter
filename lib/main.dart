@@ -724,6 +724,10 @@ Future<void> _setAutoPlayEnabled(bool value) async {
 onMaxConcurrentDownloadsChanged: _setMaxConcurrentDownloads,
 wifiOnly: wifiOnly,
 onWifiOnlyChanged: _setWifiOnly,
+    notificationsEnabled: notificationsEnabled,
+onNotificationsChanged: _setNotificationsEnabled,
+autoPlayEnabled: autoPlayEnabled,
+onAutoPlayChanged: _setAutoPlayEnabled,
 onGoogleSignIn: _signInWithGoogle,
   ),
 ];
@@ -2475,6 +2479,10 @@ class SettingsTab extends StatelessWidget {
     required this.onMaxConcurrentDownloadsChanged,
     required this.wifiOnly,
 required this.onWifiOnlyChanged,
+    required this.notificationsEnabled,
+required this.onNotificationsChanged,
+required this.autoPlayEnabled,
+required this.onAutoPlayChanged,
     required this.onGoogleSignIn,
   });
 
@@ -2486,6 +2494,10 @@ required this.onWifiOnlyChanged,
   final ValueChanged<int> onMaxConcurrentDownloadsChanged;
   final bool wifiOnly;
 final ValueChanged<bool> onWifiOnlyChanged;
+  final bool notificationsEnabled;
+final ValueChanged<bool> onNotificationsChanged;
+final bool autoPlayEnabled;
+final ValueChanged<bool> onAutoPlayChanged;
   final VoidCallback onGoogleSignIn;
   @override
   Widget build(BuildContext context) => ListView(
