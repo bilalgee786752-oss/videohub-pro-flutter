@@ -604,6 +604,7 @@ void _setMaxConcurrentDownloads(int value) {
     onLightStyleChanged: widget.onLightStyleChanged,
     maxConcurrentDownloads: maxConcurrentDownloads,
     onMaxConcurrentDownloadsChanged: _setMaxConcurrentDownloads,
+    onGoogleSignIn: _signInWithGoogle,
   ),
 ];
 
