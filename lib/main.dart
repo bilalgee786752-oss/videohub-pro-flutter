@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -18,13 +19,19 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 const String youtubeApiKey = String.fromEnvironment(
   'YOUTUBE_API_KEY',
 );
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp();
+
   final prefs = await SharedPreferences.getInstance();
-    await SystemChrome.setPreferredOrientations([
+
+  await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
-runApp(VideoHubProApp(prefs: prefs));
+
+  runApp(VideoHubProApp(prefs: prefs));
 }
 
 class DownloadItem {
