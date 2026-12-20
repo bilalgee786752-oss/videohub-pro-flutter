@@ -2432,12 +2432,11 @@ icon: Image.asset(
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Email sign-in will be available soon.'),
-                ),
-              );
-            },
+  showDialog(
+    context: context,
+    builder: (context) => const EmailAuthDialog(),
+  );
+},
             icon: const Icon(Icons.email_outlined),
             label: const Text('Continue with Email'),
             style: OutlinedButton.styleFrom(
@@ -2508,6 +2507,178 @@ icon: Image.asset(
           ),
         ],
       );
+}
+
+class EmailAuthDialog extends StatefulWidget {
+  const EmailAuthDialog({super.key});
+
+  @override
+  State<EmailAuthDialog> createState() =>
+      _EmailAuthDialogState();
+}
+
+class _EmailAuthDialogState extends State<EmailAuthDialog> {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  bool isCreateAccount = false;
+  bool isLoading = false;
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter email and password.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      if (isCreateAccount) {
+        await FirebaseAuth.instance
+            .createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      } else {
+        await FirebaseAuth.instance
+            .signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      }
+
+      if (!mounted) return;
+      Navigator.pop(context);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message ?? 'Authentication failed.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  Future<void> resetPassword() async {
+    final email = emailController.text.trim();
+
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter your email address first.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(
+        email: email,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password reset email sent.'),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message ?? 'Could not send reset email.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        isCreateAccount ? 'Create Account' : 'Email Sign In',
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email Address',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                prefixIcon: Icon(Icons.lock_outline),
+              ),
+            ),
+            if (!isCreateAccount)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: isLoading ? null : resetPassword,
+                  child: const Text('Forgot Password?'),
+                ),
+              ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: isLoading ? null : submit,
+                child: isLoading
+                    ? const CircularProgressIndicator()
+                    : Text(
+                        isCreateAccount
+                            ? 'Create Account'
+                            : 'Sign In',
+                      ),
+              ),
+            ),
+            TextButton(
+              onPressed: isLoading
+                  ? null
+                  : () {
+                      setState(() {
+                        isCreateAccount = !isCreateAccount;
+                      });
+                    },
+              child: Text(
+                isCreateAccount
+                    ? 'Already have an account? Sign In'
+                    : 'Create a new account',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class FeatureTile extends StatelessWidget {
