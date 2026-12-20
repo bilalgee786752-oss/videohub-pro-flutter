@@ -2373,8 +2373,15 @@ class SettingsTab extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
-          Card(
-            child: ListTile(
+          
+StreamBuilder<User?>(
+  stream: FirebaseAuth.instance.authStateChanges(),
+  builder: (context, snapshot) {
+    final user = snapshot.data;
+
+    return Card(
+      child: user == null
+          ? ListTile(
               leading: const CircleAvatar(
                 child: Icon(Icons.person_outline),
               ),
@@ -2382,17 +2389,30 @@ class SettingsTab extends StatelessWidget {
               subtitle: const Text(
                 'Sign in to manage your account',
               ),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Account sign-in will be available soon.'),
-                  ),
-                );
-              },
+            )
+          : ListTile(
+              leading: CircleAvatar(
+                backgroundImage: user.photoURL != null
+                    ? NetworkImage(user.photoURL!)
+                    : null,
+                child: user.photoURL == null
+                    ? const Icon(Icons.person)
+                    : null,
+              ),
+              title: Text(user.displayName ?? 'User'),
+              subtitle: Text(user.email ?? ''),
+              trailing: IconButton(
+                icon: const Icon(Icons.logout),
+                onPressed: () async {
+                  await FirebaseAuth.instance.signOut();
+                  await GoogleSignIn.instance.signOut();
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+    );
+  },
+),
+
 
           OutlinedButton.icon(
             onPressed: onGoogleSignIn,
