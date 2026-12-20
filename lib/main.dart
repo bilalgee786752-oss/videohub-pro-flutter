@@ -2640,6 +2640,18 @@ icon: Image.asset(
   value: wifiOnly,
   onChanged: onWifiOnlyChanged,
 ),
+          SwitchListTile(
+  title: const Text('Notifications'),
+  subtitle: const Text('Enable app notifications'),
+  value: notificationsEnabled,
+  onChanged: onNotificationsChanged,
+),
+SwitchListTile(
+  title: const Text('Auto-play'),
+  subtitle: const Text('Automatically play videos'),
+  value: autoPlayEnabled,
+  onChanged: onAutoPlayChanged,
+),
           const Divider(),
           const ListTile(
             leading: Icon(Icons.privacy_tip_outlined),
