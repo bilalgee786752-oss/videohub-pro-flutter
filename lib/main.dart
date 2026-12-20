@@ -173,27 +173,92 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   final List<DownloadItem> items = [];
   final Dio dio = Dio();
   final Map<DownloadItem, CancelToken> cancelTokens = {};
+
   int activeDownloads = 0;
   int maxConcurrentDownloads = 2;
+
   bool loaded = false;
   bool processingQueue = false;
+  bool wifiOnly = true;
+  bool networkReady = false;
+
+  List<ConnectivityResult> connectivityResults = [
+    ConnectivityResult.none,
+  ];
+
+  StreamSubscription<List<ConnectivityResult>>?
+      connectivitySubscription;
+
+  bool get _hasWifi =>
+      connectivityResults.contains(ConnectivityResult.wifi);
 
   @override
   void initState() {
     super.initState();
+
     maxConcurrentDownloads =
-    widget.prefs.getInt('maxConcurrentDownloads') ?? 2;
+        widget.prefs.getInt('maxConcurrentDownloads') ?? 2;
+
+    wifiOnly = widget.prefs.getBool('wifiOnly') ?? true;
+
+    connectivitySubscription =
+        Connectivity().onConnectivityChanged.listen(
+      _handleConnectivityChanged,
+    );
+
+    _initializeConnectivity();
     _loadItems();
+  }
+
+  Future<void> _initializeConnectivity() async {
+    try {
+      final results = await Connectivity().checkConnectivity();
+      _handleConnectivityChanged(results);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        connectivityResults = [ConnectivityResult.none];
+        networkReady = true;
+      });
+      _processQueue();
+    }
+  }
+
+  void _handleConnectivityChanged(
+    List<ConnectivityResult> results,
+  ) {
+    connectivityResults = results;
+    networkReady = true;
+
+    if (wifiOnly && !_hasWifi) {
+      for (final item in items) {
+        if (item.status == 'Downloading') {
+          item.status = 'Queued';
+          cancelTokens[item]?.cancel('Waiting for Wi-Fi');
+        }
+      }
+      _saveItems();
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+
+    _processQueue();
   }
 
   @override
   void dispose() {
+    connectivitySubscription?.cancel();
+
     for (final token in cancelTokens.values) {
       token.cancel('App screen disposed');
     }
+
     urlController.dispose();
     nameController.dispose();
     dio.close(force: true);
+
     super.dispose();
   }
 
