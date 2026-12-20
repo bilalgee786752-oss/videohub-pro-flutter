@@ -10,8 +10,9 @@ dependencies:
   flutter:
     sdk: flutter
 
-  shared_preferences: ^2.3.2
+    shared_preferences: ^2.3.2
   dio: ^5.7.0
+  connectivity_plus: ^6.1.5
   path_provider: ^2.1.4
   open_filex: ^4.5.0
   photo_manager: ^3.12.0
