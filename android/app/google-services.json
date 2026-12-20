@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "271867766134-o2oq89h5vivrlganilun6k97m58rp53k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.videohub_pro",
+            "certificate_hash": "79195d7c402aee6d131ab6e0bbec849520b8ed29"
+          }
+        },
+        {
           "client_id": "271867766134-aat74sgrjljr0q3sqtfnhbctk2j6fula.apps.googleusercontent.com",
           "client_type": 3
         }
