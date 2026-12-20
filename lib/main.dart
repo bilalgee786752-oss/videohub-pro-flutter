@@ -2395,13 +2395,7 @@ class SettingsTab extends StatelessWidget {
           const SizedBox(height: 16),
 
           OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Google sign-in will be available soon.'),
-                ),
-              );
-            },
+            onPressed: onGoogleSignIn,
 icon: Image.asset(
   'assets/images/g-logo.png',
   width: 24,
