@@ -2412,7 +2412,7 @@ StreamBuilder<User?>(
     );
   },
 ),
-
+const SizedBox(height: 16),
 
           OutlinedButton.icon(
             onPressed: onGoogleSignIn,
