@@ -397,6 +397,19 @@ void _setMaxConcurrentDownloads(int value) {
 
   _processQueue();
   }
+  Future<void> _setNotificationsEnabled(bool value) async {
+  setState(() {
+    notificationsEnabled = value;
+  });
+  await widget.prefs.setBool('notificationsEnabled', value);
+}
+
+Future<void> _setAutoPlayEnabled(bool value) async {
+  setState(() {
+    autoPlayEnabled = value;
+  });
+  await widget.prefs.setBool('autoPlayEnabled', value);
+}
   void _processQueue() {
   if (processingQueue || !loaded || !networkReady) return;
 
