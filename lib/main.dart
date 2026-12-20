@@ -700,7 +700,8 @@ Future<void> _setAutoPlayEnabled(bool value) async {
     final completed =
         items.where((item) => item.status == 'Completed').toList();
     final pages = [
-  HomeTab(
+        HomeTab(
+    autoPlayEnabled: autoPlayEnabled,
     onExplore: () => setState(() => selectedTab = 1),
     onDownloads: () => setState(() => selectedTab = 2),
     onLibrary: () => setState(() => selectedTab = 3),
@@ -832,11 +833,12 @@ class _PlatformWebViewScreenState
 class HomeTab extends StatefulWidget {
   const HomeTab({
     super.key,
+    required this.autoPlayEnabled,
     required this.onExplore,
     required this.onDownloads,
     required this.onLibrary,
   });
-
+final bool autoPlayEnabled;
   final VoidCallback onExplore;
   final VoidCallback onDownloads;
   final VoidCallback onLibrary;
