@@ -2455,6 +2455,8 @@ class SettingsTab extends StatelessWidget {
     required this.onLightStyleChanged,
     required this.maxConcurrentDownloads,
     required this.onMaxConcurrentDownloadsChanged,
+    required this.wifiOnly,
+required this.onWifiOnlyChanged,
     required this.onGoogleSignIn,
   });
 
@@ -2464,6 +2466,8 @@ class SettingsTab extends StatelessWidget {
   final ValueChanged<String> onLightStyleChanged;
   final int maxConcurrentDownloads;
   final ValueChanged<int> onMaxConcurrentDownloadsChanged;
+  final bool wifiOnly;
+final ValueChanged<bool> onWifiOnlyChanged;
   final VoidCallback onGoogleSignIn;
   @override
   Widget build(BuildContext context) => ListView(
