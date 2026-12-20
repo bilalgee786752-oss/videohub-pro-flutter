@@ -1781,13 +1781,14 @@ const SizedBox(height: 20),
 }
 
 class YouTubePlayerScreen extends StatefulWidget {
-
   const YouTubePlayerScreen({
     super.key,
     required this.videoId,
+    required this.autoPlay,
   });
 
   final String videoId;
+  final bool autoPlay;
 
   @override
   State<YouTubePlayerScreen> createState() =>
@@ -1804,7 +1805,7 @@ class _YouTubePlayerScreenState
 
     controller = YoutubePlayerController.fromVideoId(
   videoId: widget.videoId,
-  autoPlay: true,
+  autoPlay: widget.autoPlay,
   params: const YoutubePlayerParams(
   showControls: true,
   showFullscreenButton: true,
