@@ -373,29 +373,43 @@ void _setMaxConcurrentDownloads(int value) {
   _processQueue();
 }
   void _processQueue() {
-    if (processingQueue || !loaded) return;
-    processingQueue = true;
-    while (activeDownloads < maxConcurrentDownloads) {
-      final index = items.indexWhere((item) => item.status == 'Queued');
-      if (index == -1) break;
-      final item = items[index];
-      activeDownloads++;
-      item.status = 'Downloading';
-      _saveItems();
-      _download(item).whenComplete(() {
-        activeDownloads--;
-        cancelTokens.remove(item);
-        processingQueue = false;
-        if (mounted) {
-          setState(() {});
-          _processQueue();
-        }
-      });
-    }
-    processingQueue = false;
-    if (mounted) setState(() {});
+  if (processingQueue || !loaded || !networkReady) return;
+
+  if (wifiOnly && !_hasWifi) return;
+
+  processingQueue = true;
+
+  while (activeDownloads < maxConcurrentDownloads) {
+    if (wifiOnly && !_hasWifi) break;
+
+    final index = items.indexWhere(
+      (item) => item.status == 'Queued',
+    );
+
+    if (index == -1) break;
+
+    final item = items[index];
+
+    activeDownloads++;
+    item.status = 'Downloading';
+    _saveItems();
+
+    _download(item).whenComplete(() {
+      activeDownloads--;
+      cancelTokens.remove(item);
+      processingQueue = false;
+
+      if (mounted) {
+        setState(() {});
+        _processQueue();
+      }
+    });
   }
 
+  processingQueue = false;
+
+  if (mounted) setState(() {});
+  }
   Future<void> _download(DownloadItem item) async {
     final token = CancelToken();
     cancelTokens[item] = token;
