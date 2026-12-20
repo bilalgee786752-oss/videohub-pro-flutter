@@ -181,7 +181,8 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   bool processingQueue = false;
   bool wifiOnly = true;
   bool networkReady = false;
-
+bool notificationsEnabled = true;
+bool autoPlayEnabled = true;
   List<ConnectivityResult> connectivityResults = [
     ConnectivityResult.none,
   ];
@@ -198,7 +199,11 @@ class _VideoHubHomeState extends State<VideoHubHome> {
 
     maxConcurrentDownloads =
         widget.prefs.getInt('maxConcurrentDownloads') ?? 2;
+notificationsEnabled =
+    widget.prefs.getBool('notificationsEnabled') ?? true;
 
+autoPlayEnabled =
+    widget.prefs.getBool('autoPlayEnabled') ?? true;
     wifiOnly = widget.prefs.getBool('wifiOnly') ?? true;
 
     connectivitySubscription =
