@@ -372,6 +372,26 @@ void _setMaxConcurrentDownloads(int value) {
   widget.prefs.setInt('maxConcurrentDownloads', value);
   _processQueue();
 }
+  Future<void> _setWifiOnly(bool value) async {
+  setState(() {
+    wifiOnly = value;
+  });
+
+  await widget.prefs.setBool('wifiOnly', value);
+
+  if (value && !_hasWifi) {
+    for (final item in items) {
+      if (item.status == 'Downloading') {
+        item.status = 'Queued';
+        cancelTokens[item]?.cancel('Waiting for Wi-Fi');
+      }
+    }
+
+    await _saveItems();
+  }
+
+  _processQueue();
+  }
   void _processQueue() {
   if (processingQueue || !loaded || !networkReady) return;
 
