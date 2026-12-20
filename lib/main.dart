@@ -1265,10 +1265,13 @@ nextPageToken = data['nextPageToken']?.toString();
   Future<void> openVideo(String id) async {
   Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => YouTubePlayerScreen(videoId: id),
+      builder: (_) => YouTubePlayerScreen(
+        videoId: id,
+        autoPlay: widget.autoPlayEnabled,
+      ),
     ),
   );
-  } 
+  }
   Widget buildPlatformExploration() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
