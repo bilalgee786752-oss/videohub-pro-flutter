@@ -2589,6 +2589,7 @@ required this.onNotificationsChanged,
 required this.autoPlayEnabled,
 required this.onAutoPlayChanged,
     required this.onGoogleSignIn,
+required this.onClearSearchHistory,
   });
 
   final bool darkMode;
@@ -2604,6 +2605,7 @@ final ValueChanged<bool> onNotificationsChanged;
 final bool autoPlayEnabled;
 final ValueChanged<bool> onAutoPlayChanged;
   final VoidCallback onGoogleSignIn;
+  final VoidCallback onClearSearchHistory;
   @override
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.all(20),
