@@ -770,7 +770,17 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       );
     }
   }
+Future<void> _clearSearchHistory() async {
+  await widget.prefs.remove('searchHistory');
 
+  if (!mounted) return;
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Search history cleared.'),
+    ),
+  );
+}
   @override
   Widget build(BuildContext context) {
     final completed =
