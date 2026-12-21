@@ -189,6 +189,7 @@ class _VideoHubProAppState extends State<VideoHubProApp> {
 
 class _VideoHubHomeState extends State<VideoHubHome> {
   int selectedTab = 0;
+  int searchHistoryClearVersion = 0;
   final urlController = TextEditingController();
   final nameController = TextEditingController();
   final List<DownloadItem> items = [];
@@ -775,6 +776,10 @@ Future<void> _clearSearchHistory() async {
 
   if (!mounted) return;
 
+  setState(() {
+    searchHistoryClearVersion++;
+  });
+
   ScaffoldMessenger.of(context).showSnackBar(
     const SnackBar(
       content: Text('Search history cleared.'),
@@ -788,6 +793,7 @@ Future<void> _clearSearchHistory() async {
     final pages = [
         HomeTab(
     autoPlayEnabled: autoPlayEnabled,
+          searchHistoryClearVersion: searchHistoryClearVersion,
     onExplore: () => setState(() => selectedTab = 1),
     onDownloads: () => setState(() => selectedTab = 2),
     onLibrary: () => setState(() => selectedTab = 3),
