@@ -921,11 +921,14 @@ class HomeTab extends StatefulWidget {
   const HomeTab({
     super.key,
     required this.autoPlayEnabled,
+    required this.searchHistoryClearVersion,
     required this.onExplore,
     required this.onDownloads,
     required this.onLibrary,
   });
-final bool autoPlayEnabled;
+
+  final bool autoPlayEnabled;
+  final int searchHistoryClearVersion;
   final VoidCallback onExplore;
   final VoidCallback onDownloads;
   final VoidCallback onLibrary;
