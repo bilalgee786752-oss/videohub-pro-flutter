@@ -584,7 +584,35 @@ Future<void> _setAutoPlayEnabled(bool value) async {
         item.error = e.toString();
       }
     }
+    
+    if (notificationsEnabled &&
+        (item.status == 'Completed' || item.status == 'Failed')) {
+      try {
+        await notificationsPlugin.show(
+          DateTime.now().millisecondsSinceEpoch.remainder(2147483647),
+          item.status == 'Completed'
+              ? 'Download complete'
+              : 'Download failed',
+          item.status == 'Completed'
+              ? '${item.name} is ready.'
+              : '${item.name}: ${item.error ?? 'Download failed'}',
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'download_updates',
+              'Download updates',
+              channelDescription:
+                  'Download completion and failure alerts',
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
+            ),
+          ),
+        );
+      } catch (_) {}
+    }
+
     await _saveItems();
+    if (mounted) setState(() {});
+
     if (mounted) setState(() {});
   }
 
