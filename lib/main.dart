@@ -2753,7 +2753,14 @@ icon: Image.asset(
   value: notificationsEnabled,
   onChanged: onNotificationsChanged,
 ),
-SwitchListTile(
+SwitchListTile(.
+               ListTile(
+  leading: const Icon(Icons.history),
+  title: const Text('Clear Search History'),
+  subtitle: const Text('Remove saved recent searches'),
+  trailing: const Icon(Icons.delete_outline),
+  onTap: onClearSearchHistory,
+),
   title: const Text('Auto-play'),
   subtitle: const Text('Automatically play videos'),
   value: autoPlayEnabled,
