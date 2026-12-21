@@ -64,6 +64,87 @@ jobs:
               raise RuntimeError("google-services.json missing")
           PY
 
+      - name: Enable Core Library Desugaring
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app = Path("android/app/build.gradle.kts")
+          kotlin_dsl = app.exists()
+
+          if not kotlin_dsl:
+              app = Path("android/app/build.gradle")
+
+          content = app.read_text()
+
+          def block_end(text, opening):
+              depth = 0
+              for i in range(opening, len(text)):
+                  if text[i] == "{":
+                      depth += 1
+                  elif text[i] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return i
+              raise RuntimeError("Unclosed Gradle block")
+
+          android_match = re.search(r'\bandroid\s*\{', content)
+          if not android_match:
+              raise RuntimeError("Android block missing")
+
+          android_end = block_end(content, content.index("{", android_match.start()))
+
+          compile_match = re.search(
+              r'\bcompileOptions\s*\{',
+              content[android_match.end():android_end]
+          )
+
+          if compile_match:
+              start = android_match.end() + compile_match.start()
+              opening = content.index("{", start)
+              end = block_end(content, opening)
+              block = content[opening + 1:end]
+
+              if "CoreLibraryDesugaringEnabled" not in block:
+                  setting = (
+                      "\n        isCoreLibraryDesugaringEnabled = true\n"
+                      if kotlin_dsl else
+                      "\n        coreLibraryDesugaringEnabled true\n"
+                  )
+                  content = content[:end] + setting + content[end:]
+          else:
+              setting = (
+                  "\n    compileOptions {\n"
+                  "        isCoreLibraryDesugaringEnabled = true\n"
+                  "    }\n"
+                  if kotlin_dsl else
+                  "\n    compileOptions {\n"
+                  "        coreLibraryDesugaringEnabled true\n"
+                  "    }\n"
+              )
+              content = content[:android_end] + setting + content[android_end:]
+
+          dep_match = re.search(r'\bdependencies\s*\{', content)
+
+          dependency = (
+              '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n'
+              if kotlin_dsl else
+              "    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n"
+          )
+
+          if dep_match:
+              opening = content.index("{", dep_match.start())
+              end = block_end(content, opening)
+              if "desugar_jdk_libs" not in content[opening:end]:
+                  content = content[:end] + "\n" + dependency + content[end:]
+          else:
+              content += "\ndependencies {\n" + dependency + "}\n"
+
+          app.write_text(content)
+          print("Core library desugaring enabled.")
+          PY
+
       
       - name: Restore debug keystore
         uses: actions/cache@v4
