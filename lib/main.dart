@@ -47,7 +47,7 @@ Future<void> initializeNotifications() async {
 }
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+await initializeNotifications();
   await Firebase.initializeApp();
   await GoogleSignIn.instance.initialize();
 
