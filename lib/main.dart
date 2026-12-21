@@ -418,23 +418,39 @@ void _setMaxConcurrentDownloads(int value) {
 
   _processQueue();
   }
- Future<void> _setNotificationsEnabled(bool value) async {
-  if (value) {
-    final android = notificationsPlugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+ 
+  Future<void> _setNotificationsEnabled(bool value) async {
+    bool permissionGranted = true;
 
-    await android?.requestNotificationsPermission();
+    if (value) {
+      final android = notificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+
+      permissionGranted =
+          await android?.requestNotificationsPermission() ?? true;
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      notificationsEnabled = value && permissionGranted;
+    });
+
+    await widget.prefs.setBool(
+      'notificationsEnabled',
+      notificationsEnabled,
+    );
+
+    if (value && !permissionGranted && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Notification permission was not granted.'),
+        ),
+      );
+    }
   }
 
-  if (!mounted) return;
-
-  setState(() {
-    notificationsEnabled = value;
-  });
-
-  await widget.prefs.setBool('notificationsEnabled', value);
- } 
 
 Future<void> _setAutoPlayEnabled(bool value) async {
   setState(() {
