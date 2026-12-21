@@ -989,6 +989,7 @@ void handleHomeScroll() {
     }
   }
   String searchText = '';
+  List<String> searchHistory = [];
 Timer? suggestionTimer;
 List<String> searchSuggestions = [];
 bool isLoadingSuggestions = false;
