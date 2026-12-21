@@ -41,8 +41,8 @@ Future<void> initializeNotifications() async {
     iOS: iosSettings,
   );
 
-  await notificationsPlugin.initialize(
-    settings: settings,
+    await notificationsPlugin.initialize(
+    settings,
   );
 }
 Future<void> main() async {
