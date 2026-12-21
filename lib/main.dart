@@ -613,7 +613,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
     await _saveItems();
     if (mounted) setState(() {});
 
-    if (mounted) setState(() {});
+  
   }
 
   Future<void> _pauseItem(DownloadItem item) async {
