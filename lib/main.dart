@@ -816,6 +816,7 @@ onNotificationsChanged: _setNotificationsEnabled,
 autoPlayEnabled: autoPlayEnabled,
 onAutoPlayChanged: _setAutoPlayEnabled,
 onGoogleSignIn: _signInWithGoogle,
+    onClearSearchHistory: _clearSearchHistory,
   ),
 ];
 
