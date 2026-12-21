@@ -1062,12 +1062,25 @@ final List<Map<String, dynamic>> shortcuts = [
   @override
   void initState() {
     super.initState();
-homeScrollController.addListener(handleHomeScroll);
+    homeScrollController.addListener(handleHomeScroll);
+    _loadSearchHistory();
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       searchYouTube('trending');
     });
   }
-  @override
+
+  Future<void> _loadSearchHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedHistory =
+        prefs.getStringList('searchHistory') ?? [];
+
+    if (!mounted) return;
+
+    setState(() {
+      searchHistory = savedHistory;
+    });
+  }
   void dispose() {
     homeScrollController.dispose();
     searchController.dispose();
