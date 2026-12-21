@@ -2775,32 +2775,275 @@ icon: Image.asset(
   value: notificationsEnabled,
   onChanged: onNotificationsChanged,
 ),
-SwitchListTile(
-  title: const Text('Auto-play'),
-  subtitle: const Text('Automatically play videos'),
-  value: autoPlayEnabled,
-  onChanged: onAutoPlayChanged,
-),
-ListTile(
-  leading: const Icon(Icons.history),
-  title: const Text('Clear Search History'),
-  subtitle: const Text('Remove saved recent searches'),
-  trailing: const Icon(Icons.delete_outline),
-  onTap: onClearSearchHistory,
-),
-          const Divider(),
-          const ListTile(
-            leading: Icon(Icons.privacy_tip_outlined),
-            title: Text('On-device storage'),
-            subtitle: Text('Download records and preferences stay on this device.'),
+
+class SettingsTab extends StatelessWidget {
+  const SettingsTab({
+    super.key,
+    required this.darkMode,
+    required this.lightStyle,
+    required this.onDarkModeChanged,
+    required this.onLightStyleChanged,
+    required this.maxConcurrentDownloads,
+    required this.onMaxConcurrentDownloadsChanged,
+    required this.wifiOnly,
+    required this.onWifiOnlyChanged,
+    required this.notificationsEnabled,
+    required this.onNotificationsChanged,
+    required this.autoPlayEnabled,
+    required this.onAutoPlayChanged,
+    required this.onGoogleSignIn,
+    required this.onClearSearchHistory,
+  });
+
+  final bool darkMode;
+  final String lightStyle;
+  final ValueChanged<bool> onDarkModeChanged;
+  final ValueChanged<String> onLightStyleChanged;
+  final int maxConcurrentDownloads;
+  final ValueChanged<int> onMaxConcurrentDownloadsChanged;
+  final bool wifiOnly;
+  final ValueChanged<bool> onWifiOnlyChanged;
+  final bool notificationsEnabled;
+  final ValueChanged<bool> onNotificationsChanged;
+  final bool autoPlayEnabled;
+  final ValueChanged<bool> onAutoPlayChanged;
+  final VoidCallback onGoogleSignIn;
+  final VoidCallback onClearSearchHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Settings',
+          style: TextStyle(
+            fontSize: 27,
+            fontWeight: FontWeight.bold,
           ),
-          const ListTile(
-            leading: Icon(Icons.info_outline),
-            title: Text('About VideoHub Pro'),
-            subtitle: Text('Flutter media manager'),
+        ),
+        const SizedBox(height: 20),
+
+        // 1. ACCOUNT
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.person_outline),
+            title: const Text('Account'),
+            trailing: const Icon(Icons.keyboard_arrow_down),
+            children: [
+              StreamBuilder<User?>(
+                stream: FirebaseAuth.instance.authStateChanges(),
+                builder: (context, snapshot) {
+                  final user = snapshot.data;
+
+                  return user == null
+                      ? const ListTile(
+                          leading: CircleAvatar(
+                            child: Icon(Icons.person_outline),
+                          ),
+                          title: Text('Sign In / Create Account'),
+                          subtitle: Text(
+                            'Sign in to manage your account',
+                          ),
+                        )
+                      : ListTile(
+                          leading: CircleAvatar(
+                            backgroundImage: user.photoURL != null
+                                ? NetworkImage(user.photoURL!)
+                                : null,
+                            child: user.photoURL == null
+                                ? const Icon(Icons.person)
+                                : null,
+                          ),
+                          title: Text(user.displayName ?? 'User'),
+                          subtitle: Text(user.email ?? ''),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.logout),
+                            onPressed: () async {
+                              await FirebaseAuth.instance.signOut();
+                              await GoogleSignIn.instance.signOut();
+                            },
+                          ),
+                        );
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: onGoogleSignIn,
+                      icon: Image.asset(
+                        'assets/images/g-logo.png',
+                        width: 24,
+                        height: 24,
+                      ),
+                      label: const Text('Continue with Google'),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (context) =>
+                              const EmailAuthDialog(),
+                        );
+                      },
+                      icon: const Icon(Icons.email_outlined),
+                      label: const Text('Continue with Email'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
           ),
-        ],
-      );
+        ),
+
+        // 2. APPEARANCE
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('Appearance'),
+            trailing: const Icon(Icons.keyboard_arrow_down),
+            children: [
+              SwitchListTile(
+                title: const Text('Dark mode'),
+                subtitle: const Text(
+                  'Use the premium dark appearance',
+                ),
+                value: darkMode,
+                onChanged: onDarkModeChanged,
+              ),
+              const Divider(),
+              const ListTile(
+                title: Text('Light theme styles'),
+                subtitle: Text('Choose a style for light mode'),
+              ),
+              for (final style in ['Classic', 'Minimal', 'Ocean'])
+                RadioListTile<String>(
+                  title: Text(style),
+                  value: style,
+                  groupValue: lightStyle,
+                  onChanged: (value) {
+                    if (value != null) {
+                      onLightStyleChanged(value);
+                    }
+                  },
+                ),
+            ],
+          ),
+        ),
+
+        // 3. DOWNLOAD SETTINGS
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.download_outlined),
+            title: const Text('Download Settings'),
+            trailing: const Icon(Icons.keyboard_arrow_down),
+            children: [
+              ListTile(
+                title: const Text('Simultaneous downloads'),
+                subtitle: const Text(
+                  'Maximum 5 downloads at a time',
+                ),
+                trailing: DropdownButton<int>(
+                  value: maxConcurrentDownloads,
+                  items: List.generate(
+                    5,
+                    (index) => DropdownMenuItem<int>(
+                      value: index + 1,
+                      child: Text('${index + 1}'),
+                    ),
+                  ),
+                  onChanged: (value) {
+                    if (value != null) {
+                      onMaxConcurrentDownloadsChanged(value);
+                    }
+                  },
+                ),
+              ),
+              SwitchListTile(
+                title: const Text('Wi-Fi Only'),
+                subtitle: Text(
+                  wifiOnly
+                      ? 'Downloads only on Wi-Fi'
+                      : 'Mobile data is allowed',
+                ),
+                value: wifiOnly,
+                onChanged: onWifiOnlyChanged,
+              ),
+            ],
+          ),
+        ),
+
+        // 4. GENERAL SETTINGS
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('General Settings'),
+            trailing: const Icon(Icons.keyboard_arrow_down),
+            children: [
+              SwitchListTile(
+                title: const Text('Notifications'),
+                subtitle: const Text('Enable app notifications'),
+                value: notificationsEnabled,
+                onChanged: onNotificationsChanged,
+              ),
+              SwitchListTile(
+                title: const Text('Auto-play'),
+                subtitle: const Text('Automatically play videos'),
+                value: autoPlayEnabled,
+                onChanged: onAutoPlayChanged,
+              ),
+              ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('Clear Search History'),
+                subtitle: const Text(
+                  'Remove saved recent searches',
+                ),
+                trailing: const Icon(Icons.delete_outline),
+                onTap: onClearSearchHistory,
+              ),
+            ],
+          ),
+        ),
+
+        // 5. STORAGE
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.storage_outlined),
+            title: const Text('Storage'),
+            trailing: const Icon(Icons.keyboard_arrow_down),
+            children: [
+              const ListTile(
+                leading: Icon(Icons.phone_android),
+                title: Text('On-device storage'),
+                subtitle: Text(
+                  'Download records and preferences stay on this device.',
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // 6. ABOUT
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('About'),
+            trailing: const Icon(Icons.keyboard_arrow_down),
+            children: [
+              const ListTile(
+                title: Text('About VideoHub Pro'),
+                subtitle: Text('Flutter media manager'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class EmailAuthDialog extends StatefulWidget {
