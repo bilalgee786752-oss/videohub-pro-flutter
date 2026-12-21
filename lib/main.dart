@@ -418,12 +418,23 @@ void _setMaxConcurrentDownloads(int value) {
 
   _processQueue();
   }
-  Future<void> _setNotificationsEnabled(bool value) async {
+ Future<void> _setNotificationsEnabled(bool value) async {
+  if (value) {
+    final android = notificationsPlugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+
+    await android?.requestNotificationsPermission();
+  }
+
+  if (!mounted) return;
+
   setState(() {
     notificationsEnabled = value;
   });
+
   await widget.prefs.setBool('notificationsEnabled', value);
-}
+ } 
 
 Future<void> _setAutoPlayEnabled(bool value) async {
   setState(() {
