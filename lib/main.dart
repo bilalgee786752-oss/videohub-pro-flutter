@@ -1177,6 +1177,17 @@ void updateSearchSuggestions(String value) {
       return;
     }
 
+        if (!loadMore) {
+      searchHistory.remove(query);
+      searchHistory.insert(0, query);
+
+      if (searchHistory.length > 20) {
+        searchHistory.removeLast();
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('searchHistory', searchHistory);
+        }
     setState(() {
   searchError = null;
 
