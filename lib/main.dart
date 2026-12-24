@@ -2686,33 +2686,42 @@ final hasMoreDeviceItems =
                         );
                 },
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: onGoogleSignIn,
-                      icon: Image.asset(
-                        'assets/images/g-logo.png',
-                        width: 24,
-                        height: 24,
-                      ),
-                      label: const Text('Continue with Google'),
+                            StreamBuilder<User?>(
+                stream: FirebaseAuth.instance.authStateChanges(),
+                builder: (context, snapshot) {
+                  if (snapshot.data != null) {
+                    return const SizedBox.shrink();
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: onGoogleSignIn,
+                          icon: Image.asset(
+                            'assets/images/g-logo.png',
+                            width: 24,
+                            height: 24,
+                          ),
+                          label: const Text('Continue with Google'),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (context) =>
+                                  const EmailAuthDialog(),
+                            );
+                          },
+                          icon: const Icon(Icons.email_outlined),
+                          label: const Text('Continue with Email'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) =>
-                              const EmailAuthDialog(),
-                        );
-                      },
-                      icon: const Icon(Icons.email_outlined),
-                      label: const Text('Continue with Email'),
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
               const SizedBox(height: 12),
             ],
