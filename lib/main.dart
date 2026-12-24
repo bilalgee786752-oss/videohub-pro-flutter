@@ -2648,7 +2648,7 @@ final hasMoreDeviceItems =
           child: ExpansionTile(
             leading: const Icon(Icons.person_outline),
             title: const Text('Account'),
-            trailing: const Icon(Icons.keyboard_arrow_down),
+            
             children: [
               StreamBuilder<User?>(
                 stream: FirebaseAuth.instance.authStateChanges(),
@@ -2724,7 +2724,7 @@ final hasMoreDeviceItems =
           child: ExpansionTile(
             leading: const Icon(Icons.palette_outlined),
             title: const Text('Appearance'),
-            trailing: const Icon(Icons.keyboard_arrow_down),
+            
             children: [
               SwitchListTile(
                 title: const Text('Dark mode'),
@@ -2759,7 +2759,7 @@ final hasMoreDeviceItems =
           child: ExpansionTile(
             leading: const Icon(Icons.download_outlined),
             title: const Text('Download Settings'),
-            trailing: const Icon(Icons.keyboard_arrow_down),
+            
             children: [
               ListTile(
                 title: const Text('Simultaneous downloads'),
@@ -2801,7 +2801,7 @@ final hasMoreDeviceItems =
           child: ExpansionTile(
             leading: const Icon(Icons.settings_outlined),
             title: const Text('General Settings'),
-            trailing: const Icon(Icons.keyboard_arrow_down),
+           
             children: [
               SwitchListTile(
                 title: const Text('Notifications'),
@@ -2833,7 +2833,7 @@ final hasMoreDeviceItems =
           child: ExpansionTile(
             leading: const Icon(Icons.storage_outlined),
             title: const Text('Storage'),
-            trailing: const Icon(Icons.keyboard_arrow_down),
+            
             children: [
               const ListTile(
                 leading: Icon(Icons.phone_android),
@@ -2851,7 +2851,7 @@ final hasMoreDeviceItems =
           child: ExpansionTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('About'),
-            trailing: const Icon(Icons.keyboard_arrow_down),
+            
             children: [
               const ListTile(
                 title: Text('About VideoHub Pro'),
