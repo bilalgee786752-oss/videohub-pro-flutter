@@ -34,7 +34,7 @@ jobs:
           if not gradle.exists():
               gradle = Path("android/app/build.gradle")
           content = gradle.read_text()
-          match = re.search(r'namespace\\s*[= ]\\s*["\\']([^"\\']+)["\\']', content)
+          match = re.search(r"namespace\\s*[= ]\\s*['\\\"]([^'\\\"]+)['\\\"]", content)
           if not match:
               raise RuntimeError("Android namespace not found")
           package_name = match.group(1)
