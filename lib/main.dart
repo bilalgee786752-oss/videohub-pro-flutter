@@ -582,13 +582,30 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       item.status = 'Completed';
       item.error = null;
       try {
-        item.publicUri = await downloadStorageChannel.invokeMethod<String>(
-          'copyToPublicDownloads',
-          {'sourcePath': item.path, 'fileName': item.path.split(Platform.pathSeparator).last,
-           'folder': item.kind == 'Audio' ? 'Music' : 'Videos'},
-        );
+        final prefs = await SharedPreferences.getInstance();
+        final customTreeUri = prefs.getString('customDownloadTreeUri');
+        if (customTreeUri != null && customTreeUri.isNotEmpty) {
+          item.publicUri = await downloadStorageChannel.invokeMethod<String>(
+            'copyToChosenFolder',
+            {
+              'treeUri': customTreeUri,
+              'sourcePath': item.path,
+              'fileName': item.path.split(Platform.pathSeparator).last,
+              'mimeType': item.kind == 'Audio' ? 'audio/*' : 'video/*',
+            },
+          );
+        } else {
+          item.publicUri = await downloadStorageChannel.invokeMethod<String>(
+            'copyToPublicDownloads',
+            {
+              'sourcePath': item.path,
+              'fileName': item.path.split(Platform.pathSeparator).last,
+              'folder': item.kind == 'Audio' ? 'Music' : 'Videos',
+            },
+          );
+        }
       } on PlatformException catch (e) {
-        item.error = 'Saved in app storage; public copy unavailable: ${e.message ?? 'Unknown error'}';
+        item.error = 'Saved in app storage; selected folder copy unavailable: ${e.message ?? 'Unknown error'}';
       }
     } on DioException catch (e) {
       if (item.status != 'Paused' && !CancelToken.isCancel(e)) {
@@ -3048,6 +3065,44 @@ class _StorageSettingsPanelState extends State<StorageSettingsPanel> {
   final Set<String> selectedPaths = {};
   bool largestFirst = false;
   int refreshKey = 0;
+  String? selectedFolderUri;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSelectedFolder();
+  }
+
+  Future<void> _loadSelectedFolder() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => selectedFolderUri = prefs.getString('customDownloadTreeUri'));
+  }
+
+  Future<void> _chooseDownloadFolder() async {
+    try {
+      final uri = await downloadStorageChannel.invokeMethod<String>('chooseDownloadFolder');
+      if (uri == null || uri.isEmpty) return;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('customDownloadTreeUri', uri);
+      if (!mounted) return;
+      setState(() => selectedFolderUri = uri);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Download folder updated for new downloads.')),
+      );
+    } on PlatformException catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Could not select folder.')),
+      );
+    }
+  }
+
+  Future<void> _resetDownloadFolder() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('customDownloadTreeUri');
+    if (!mounted) return;
+    setState(() => selectedFolderUri = null);
+  }
 
   Future<int> _fileSize(DownloadItem item) async {
     final file = File(item.path);
@@ -3149,11 +3204,26 @@ class _StorageSettingsPanelState extends State<StorageSettingsPanel> {
 
         return Column(
           children: [
-            const ListTile(
-              leading: Icon(Icons.folder_outlined),
-              title: Text('Download location'),
-              subtitle: Text('Internal Storage/Download/VideoHub Pro'),
+            ListTile(
+              leading: const Icon(Icons.folder_outlined),
+              title: const Text('Download location'),
+              subtitle: Text(
+                selectedFolderUri == null
+                    ? 'Internal Storage/Download/VideoHub Pro'
+                    : 'Custom folder selected',
+              ),
+              trailing: TextButton(
+                onPressed: _chooseDownloadFolder,
+                child: const Text('Change'),
+              ),
             ),
+            if (selectedFolderUri != null)
+              ListTile(
+                leading: const Icon(Icons.restore),
+                title: const Text('Use default folder'),
+                subtitle: const Text('Download/VideoHub Pro'),
+                onTap: _resetDownloadFolder,
+              ),
             ListTile(
               leading: const Icon(Icons.phone_android),
               title: const Text('Downloaded files'),
