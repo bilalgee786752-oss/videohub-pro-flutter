@@ -2614,6 +2614,8 @@ final hasMoreDeviceItems =
     required this.onAutoPlayChanged,
     required this.onGoogleSignIn,
     required this.onClearSearchHistory,
+    required this.downloads,
+    required this.onDeleteDownload,
   });
 
   final bool darkMode;
@@ -2630,6 +2632,24 @@ final hasMoreDeviceItems =
   final ValueChanged<bool> onAutoPlayChanged;
   final VoidCallback onGoogleSignIn;
   final VoidCallback onClearSearchHistory;
+  final List<DownloadItem> downloads;
+  final Future<void> Function(DownloadItem) onDeleteDownload;
+
+  Future<int> _calculateDownloadedBytes() async {
+    var total = 0;
+    for (final item in downloads.where((entry) => entry.status == 'Completed')) {
+      final file = File(item.path);
+      if (await file.exists()) total += await file.length();
+    }
+    return total;
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2951,8 +2971,10 @@ final hasMoreDeviceItems =
                           leading: const Icon(Icons.insert_drive_file_outlined),
                           title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: FutureBuilder<int>(
-                            future: File(item.path).exists()
-                                .then((exists) => exists ? File(item.path).length() : 0),
+                            future: () async {
+                              final file = File(item.path);
+                              return await file.exists() ? await file.length() : 0;
+                            }(),
                             builder: (context, sizeSnapshot) => Text(
                               sizeSnapshot.hasData
                                   ? _formatBytes(sizeSnapshot.data!)
