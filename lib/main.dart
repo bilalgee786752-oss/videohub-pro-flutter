@@ -823,6 +823,8 @@ autoPlayEnabled: autoPlayEnabled,
 onAutoPlayChanged: _setAutoPlayEnabled,
 onGoogleSignIn: _signInWithGoogle,
     onClearSearchHistory: _clearSearchHistory,
+    downloads: items,
+    onDeleteDownload: _deleteItem,
   ),
 ];
 
@@ -2915,12 +2917,76 @@ final hasMoreDeviceItems =
             title: const Text('Storage'),
             
             children: [
-              const ListTile(
-                leading: Icon(Icons.phone_android),
-                title: Text('On-device storage'),
-                subtitle: Text(
-                  'Download records and preferences stay on this device.',
-                ),
+              FutureBuilder<int>(
+                future: _calculateDownloadedBytes(),
+                builder: (context, snapshot) {
+                  final totalBytes = snapshot.data ?? 0;
+                  final completed = downloads
+                      .where((entry) => entry.status == 'Completed')
+                      .toList();
+                  return Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.phone_android),
+                        title: const Text('Downloaded files'),
+                        subtitle: Text(
+                          snapshot.connectionState == ConnectionState.waiting
+                              ? 'Calculating storage…'
+                              : '${completed.length} files • ${_formatBytes(totalBytes)} used',
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Refresh storage',
+                          icon: const Icon(Icons.refresh),
+                          onPressed: () => (context as Element).markNeedsBuild(),
+                        ),
+                      ),
+                      if (completed.isEmpty)
+                        const ListTile(
+                          leading: Icon(Icons.folder_open_outlined),
+                          title: Text('No completed downloads'),
+                          subtitle: Text('Your downloaded media will appear here.'),
+                        ),
+                      for (final item in completed)
+                        ListTile(
+                          leading: const Icon(Icons.insert_drive_file_outlined),
+                          title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: FutureBuilder<int>(
+                            future: File(item.path).exists()
+                                .then((exists) => exists ? File(item.path).length() : 0),
+                            builder: (context, sizeSnapshot) => Text(
+                              sizeSnapshot.hasData
+                                  ? _formatBytes(sizeSnapshot.data!)
+                                  : 'Checking file size…',
+                            ),
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Delete download',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text('Delete downloaded file?'),
+                                  content: Text('Delete "${item.name}" from this device?'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dialogContext, false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dialogContext, true),
+                                      child: const Text('Delete'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed == true) await onDeleteDownload(item);
+                            },
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
           ),
