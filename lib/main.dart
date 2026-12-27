@@ -2251,6 +2251,7 @@ class _DownloadsTabState extends State<DownloadsTab>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    onTap: () => _showDownloadDetails(item),
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -2273,7 +2274,15 @@ class _DownloadsTabState extends State<DownloadsTab>
                           ),
                       ],
                     ),
-                    trailing: PopupMenuButton<String>(
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Download details',
+                          onPressed: () => _showDownloadDetails(item),
+                          icon: const Icon(Icons.info_outline),
+                        ),
+                        PopupMenuButton<String>(
                       onSelected: (value) {
                         if (value == 'open') widget.onOpen(item);
                         if (value == 'pause') widget.onPause(item);
@@ -2302,6 +2311,8 @@ class _DownloadsTabState extends State<DownloadsTab>
                             child: Text('Delete'),
                           ),
                       ],
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -2309,6 +2320,74 @@ class _DownloadsTabState extends State<DownloadsTab>
             ),
           ),
       ],
+    );
+  }
+
+  String _formatDownloadBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  Future<void> _showDownloadDetails(DownloadItem item) async {
+    final file = File(item.path);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Download details'),
+        content: FutureBuilder<int?>(
+          future: file.exists().then((exists) =>
+              exists ? file.length() : null),
+          builder: (context, snapshot) {
+            final sizeText = snapshot.connectionState != ConnectionState.done
+                ? 'Checking…'
+                : snapshot.data == null
+                    ? 'Not available'
+                    : _formatDownloadBytes(snapshot.data!);
+            final extension = item.name.contains('.')
+                ? item.name.split('.').last.toUpperCase()
+                : 'Unknown';
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _detailRow('File name', item.name),
+                _detailRow('Type', '$extension • ${item.kind}'),
+                _detailRow('Status', item.status),
+                _detailRow('Progress', '${(item.progress * 100).toStringAsFixed(0)}%'),
+                _detailRow('File size', sizeText),
+                _detailRow(
+                  'Location',
+                  item.publicUri ?? item.path,
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: 2),
+          SelectableText(value, style: Theme.of(context).textTheme.bodyMedium),
+        ],
+      ),
     );
   }
 
