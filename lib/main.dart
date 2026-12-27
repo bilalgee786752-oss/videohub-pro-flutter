@@ -2655,35 +2655,106 @@ final hasMoreDeviceItems =
                 builder: (context, snapshot) {
                   final user = snapshot.data;
 
-                  return user == null
-                      ? const ListTile(
-                          leading: CircleAvatar(
-                            child: Icon(Icons.person_outline),
-                          ),
-                          title: Text('Sign In / Create Account'),
-                          subtitle: Text(
-                            'Sign in to manage your account',
-                          ),
-                        )
-                      : ListTile(
-                          leading: CircleAvatar(
-                            backgroundImage: user.photoURL != null
-                                ? NetworkImage(user.photoURL!)
-                                : null,
-                            child: user.photoURL == null
-                                ? const Icon(Icons.person)
-                                : null,
-                          ),
-                          title: Text(user.displayName ?? 'User'),
-                          subtitle: Text(user.email ?? ''),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.logout),
-                            onPressed: () async {
-                              await FirebaseAuth.instance.signOut();
-                              await GoogleSignIn.instance.signOut();
-                            },
-                          ),
-                        );
+                  if (user == null) {
+                    return const ListTile(
+                      leading: CircleAvatar(
+                        child: Icon(Icons.person_outline),
+                      ),
+                      title: Text('Sign In / Create Account'),
+                      subtitle: Text('Sign in to manage your account'),
+                    );
+                  }
+
+                  return Column(
+                    children: [
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundImage: user.photoURL != null
+                              ? NetworkImage(user.photoURL!)
+                              : null,
+                          child: user.photoURL == null
+                              ? const Icon(Icons.person)
+                              : null,
+                        ),
+                        title: Text(user.displayName ?? 'User'),
+                        subtitle: Text(user.email ?? ''),
+                        trailing: IconButton(
+                          tooltip: 'Sign out',
+                          icon: const Icon(Icons.logout),
+                          onPressed: () async {
+                            await FirebaseAuth.instance.signOut();
+                            await GoogleSignIn.instance.signOut();
+                          },
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.badge_outlined),
+                        title: const Text('Account Details'),
+                        subtitle: const Text('View your profile information'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Account Details'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Name: ${user.displayName ?? 'Not set'}'),
+                                  const SizedBox(height: 8),
+                                  Text('Email: ${user.email ?? 'Not available'}'),
+                                  const SizedBox(height: 8),
+                                  Text('Email verified: ${user.emailVerified ? 'Yes' : 'No'}'),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.manage_accounts_outlined),
+                        title: const Text('Manage Account'),
+                        subtitle: const Text('View sign-in and security information'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          final providers = user.providerData
+                              .map((provider) => provider.providerId)
+                              .toSet()
+                              .join(', ');
+                          showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Manage Account'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Sign-in method: ${providers.isEmpty ? 'Unknown' : providers}'),
+                                  const SizedBox(height: 8),
+                                  Text('Account ID: ${user.uid}'),
+                                  const SizedBox(height: 8),
+                                  const Text('Your account is securely managed by Firebase.'),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  );
                 },
               ),
                             StreamBuilder<User?>(
