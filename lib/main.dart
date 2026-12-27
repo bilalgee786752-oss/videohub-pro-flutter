@@ -9,7 +9,6 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-const MethodChannel downloadStorageChannel = MethodChannel('videohub_pro/download_storage');
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -22,6 +21,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+const MethodChannel downloadStorageChannel = MethodChannel('videohub_pro/download_storage');
 const String youtubeApiKey = String.fromEnvironment(
   'YOUTUBE_API_KEY',
 );
