@@ -2250,9 +2250,27 @@ class _DownloadsTabState extends State<DownloadsTab>
     }
 
     final statuses = ['All', 'Downloading', 'Queued', 'Paused', 'Failed', 'Cancelled', 'Completed'];
+    final downloadCounts = <String, int>{
+      for (final status in ['Downloading', 'Queued', 'Paused', 'Failed', 'Completed'])
+        status: widget.items.where((item) => item.status == status).length,
+    };
 
     return Column(
       children: [
+        SizedBox(
+          height: 42,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: downloadCounts.entries.map((entry) => Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Chip(
+                label: Text('${entry.key}: ${entry.value}'),
+                visualDensity: VisualDensity.compact,
+              ),
+            )).toList(),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: TextField(
