@@ -2958,85 +2958,10 @@ final hasMoreDeviceItems =
           child: ExpansionTile(
             leading: const Icon(Icons.storage_outlined),
             title: const Text('Storage'),
-            
             children: [
-              FutureBuilder<int>(
-                future: _calculateDownloadedBytes(),
-                builder: (context, snapshot) {
-                  final totalBytes = snapshot.data ?? 0;
-                  final completed = downloads
-                      .where((entry) => entry.status == 'Completed')
-                      .toList();
-                  return Column(
-                    children: [
-                      const ListTile(
-                        leading: Icon(Icons.folder_outlined),
-                        title: Text('Download location'),
-                        subtitle: Text('Internal Storage/Download/VideoHub Pro'),
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.phone_android),
-                        title: const Text('Downloaded files'),
-                        subtitle: Text(
-                          snapshot.connectionState == ConnectionState.waiting
-                              ? 'Calculating storage…'
-                              : '${completed.length} files • ${_formatBytes(totalBytes)} used',
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Refresh storage',
-                          icon: const Icon(Icons.refresh),
-                          onPressed: () => (context as Element).markNeedsBuild(),
-                        ),
-                      ),
-                      if (completed.isEmpty)
-                        const ListTile(
-                          leading: Icon(Icons.folder_open_outlined),
-                          title: Text('No completed downloads'),
-                          subtitle: Text('Your downloaded media will appear here.'),
-                        ),
-                      for (final item in completed)
-                        ListTile(
-                          leading: const Icon(Icons.insert_drive_file_outlined),
-                          title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: FutureBuilder<int>(
-                            future: () async {
-                              final file = File(item.path);
-                              return await file.exists() ? await file.length() : 0;
-                            }(),
-                            builder: (context, sizeSnapshot) => Text(
-                              sizeSnapshot.hasData
-                                  ? _formatBytes(sizeSnapshot.data!)
-                                  : 'Checking file size…',
-                            ),
-                          ),
-                          trailing: IconButton(
-                            tooltip: 'Delete download',
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (dialogContext) => AlertDialog(
-                                  title: const Text('Delete downloaded file?'),
-                                  content: Text('Delete "${item.name}" from this device?'),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(dialogContext, false),
-                                      child: const Text('Cancel'),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(dialogContext, true),
-                                      child: const Text('Delete'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (confirmed == true) await onDeleteDownload(item);
-                            },
-                          ),
-                        ),
-                    ],
-                  );
-                },
+              StorageSettingsPanel(
+                downloads: downloads,
+                onDeleteDownload: onDeleteDownload,
               ),
             ],
           ),
@@ -3105,6 +3030,226 @@ final hasMoreDeviceItems =
   }
 }
       
+class StorageSettingsPanel extends StatefulWidget {
+  const StorageSettingsPanel({
+    super.key,
+    required this.downloads,
+    required this.onDeleteDownload,
+  });
+
+  final List<DownloadItem> downloads;
+  final Future<void> Function(DownloadItem) onDeleteDownload;
+
+  @override
+  State<StorageSettingsPanel> createState() => _StorageSettingsPanelState();
+}
+
+class _StorageSettingsPanelState extends State<StorageSettingsPanel> {
+  final Set<String> selectedPaths = {};
+  bool largestFirst = false;
+  int refreshKey = 0;
+
+  Future<int> _fileSize(DownloadItem item) async {
+    final file = File(item.path);
+    return await file.exists() ? file.length() : 0;
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  Future<void> _deleteSelected(List<DownloadItem> completed) async {
+    final targets = completed
+        .where((item) => selectedPaths.contains(item.path))
+        .toList();
+    if (targets.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete selected downloads?'),
+        content: Text('Delete ${targets.length} selected file(s) from this device?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    for (final item in targets) {
+      await widget.onDeleteDownload(item);
+    }
+    if (!mounted) return;
+    setState(() {
+      selectedPaths.clear();
+      refreshKey++;
+    });
+  }
+
+  Future<void> _clearAll(List<DownloadItem> completed) async {
+    if (completed.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear all downloads?'),
+        content: Text('Delete all ${completed.length} completed downloaded file(s)? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete all'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    for (final item in completed) {
+      await widget.onDeleteDownload(item);
+    }
+    if (!mounted) return;
+    setState(() {
+      selectedPaths.clear();
+      refreshKey++;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = widget.downloads
+        .where((item) => item.status == 'Completed')
+        .toList();
+
+    return FutureBuilder<List<int>>(
+      key: ValueKey(refreshKey),
+      future: Future.wait(completed.map(_fileSize)),
+      builder: (context, snapshot) {
+        final sizes = snapshot.data ?? List<int>.filled(completed.length, 0);
+        final totalBytes = sizes.fold<int>(0, (sum, size) => sum + size);
+        final indexed = List.generate(completed.length, (index) => index);
+        if (largestFirst && snapshot.hasData) {
+          indexed.sort((a, b) => sizes[b].compareTo(sizes[a]));
+        }
+
+        return Column(
+          children: [
+            const ListTile(
+              leading: Icon(Icons.folder_outlined),
+              title: Text('Download location'),
+              subtitle: Text('Internal Storage/Download/VideoHub Pro'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.phone_android),
+              title: const Text('Downloaded files'),
+              subtitle: Text(
+                snapshot.connectionState == ConnectionState.waiting
+                    ? 'Calculating storage…'
+                    : '${completed.length} files • ${_formatBytes(totalBytes)} used',
+              ),
+              trailing: IconButton(
+                tooltip: 'Refresh storage',
+                icon: const Icon(Icons.refresh),
+                onPressed: () => setState(() => refreshKey++),
+              ),
+            ),
+            if (completed.isNotEmpty) ...[
+              ListTile(
+                leading: const Icon(Icons.sort),
+                title: const Text('Sort by largest file'),
+                trailing: Switch(
+                  value: largestFirst,
+                  onChanged: (value) => setState(() => largestFirst = value),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() {
+                        if (selectedPaths.length == completed.length) {
+                          selectedPaths.clear();
+                        } else {
+                          selectedPaths
+                            ..clear()
+                            ..addAll(completed.map((item) => item.path));
+                        }
+                      }),
+                      child: Text(
+                        selectedPaths.length == completed.length
+                            ? 'Deselect all'
+                            : 'Select all',
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: selectedPaths.isEmpty
+                          ? null
+                          : () => _deleteSelected(completed),
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text('Delete selected (${selectedPaths.length})'),
+                    ),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_sweep_outlined),
+                title: const Text('Clear all downloads'),
+                subtitle: const Text('Delete every completed download'),
+                onTap: () => _clearAll(completed),
+              ),
+            ],
+            if (completed.isEmpty)
+              const ListTile(
+                leading: Icon(Icons.folder_open_outlined),
+                title: Text('No completed downloads'),
+                subtitle: Text('Your downloaded media will appear here.'),
+              ),
+            for (final index in indexed)
+              CheckboxListTile(
+                value: selectedPaths.contains(completed[index].path),
+                onChanged: (checked) => setState(() {
+                  if (checked == true) {
+                    selectedPaths.add(completed[index].path);
+                  } else {
+                    selectedPaths.remove(completed[index].path);
+                  }
+                }),
+                secondary: const Icon(Icons.insert_drive_file_outlined),
+                title: Text(
+                  completed[index].name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  snapshot.hasData
+                      ? _formatBytes(sizes[index])
+                      : 'Checking file size…',
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class EmailAuthDialog extends StatefulWidget {
   const EmailAuthDialog({super.key});
 
