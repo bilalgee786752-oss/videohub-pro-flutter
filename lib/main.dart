@@ -2112,6 +2112,7 @@ class _DownloadsTabState extends State<DownloadsTab>
 
   String downloadSearch = '';
   String downloadStatusFilter = 'All';
+  String downloadSort = 'Newest';
 
   Widget _buildDownloads() {
     if (widget.items.isEmpty) {
@@ -2138,6 +2139,16 @@ class _DownloadsTabState extends State<DownloadsTab>
       return matchesQuery && matchesStatus;
     }).toList();
 
+    if (downloadSort == 'Newest') {
+      filteredItems.setAll(0, filteredItems.reversed.toList());
+    } else if (downloadSort == 'Name A-Z') {
+      filteredItems.sort((a, b) =>
+          a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    } else if (downloadSort == 'Name Z-A') {
+      filteredItems.sort((a, b) =>
+          b.name.toLowerCase().compareTo(a.name.toLowerCase()));
+    }
+
     final statuses = ['All', 'Downloading', 'Queued', 'Paused', 'Failed', 'Completed'];
 
     return Column(
@@ -2159,6 +2170,29 @@ class _DownloadsTabState extends State<DownloadsTab>
               border: const OutlineInputBorder(),
               isDense: true,
             ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              const Text('Sort:'),
+              const SizedBox(width: 8),
+              DropdownButton<String>(
+                value: downloadSort,
+                isDense: true,
+                items: const [
+                  DropdownMenuItem(value: 'Newest', child: Text('Newest')),
+                  DropdownMenuItem(value: 'Oldest', child: Text('Oldest')),
+                  DropdownMenuItem(value: 'Name A-Z', child: Text('Name A-Z')),
+                  DropdownMenuItem(value: 'Name Z-A', child: Text('Name Z-A')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => downloadSort = value);
+                },
+              ),
+            ],
           ),
         ),
         SizedBox(
