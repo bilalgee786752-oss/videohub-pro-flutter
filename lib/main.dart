@@ -3051,7 +3051,8 @@ class _StorageSettingsPanelState extends State<StorageSettingsPanel> {
 
   Future<int> _fileSize(DownloadItem item) async {
     final file = File(item.path);
-    return await file.exists() ? file.length() : 0;
+    if (!await file.exists()) return 0;
+    return await file.length();
   }
 
   String _formatBytes(int bytes) {
