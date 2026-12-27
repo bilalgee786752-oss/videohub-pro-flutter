@@ -3022,8 +3022,52 @@ final hasMoreDeviceItems =
             
             children: [
               const ListTile(
-                title: Text('About VideoHub Pro'),
-                subtitle: Text('Flutter media manager'),
+                leading: Icon(Icons.ondemand_video_outlined),
+                title: Text('VideoHub Pro'),
+                subtitle: Text('Your personal media browsing and download manager'),
+              ),
+              const ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('App version'),
+                subtitle: Text('Version 1.0.0 • Build 2'),
+              ),
+              const ListTile(
+                leading: Icon(Icons.play_circle_outline),
+                title: Text('Media experience'),
+                subtitle: Text(
+                  'Browse and play supported videos, manage your downloads, '
+                  'and organize your media in one place.',
+                ),
+              ),
+              const ListTile(
+                leading: Icon(Icons.download_done_outlined),
+                title: Text('Downloads'),
+                subtitle: Text(
+                  'Downloaded files are managed in your device storage. '
+                  'Only download content you own or are authorized to save.',
+                ),
+              ),
+              const ListTile(
+                leading: Icon(Icons.palette_outlined),
+                title: Text('Personalization'),
+                subtitle: Text(
+                  'Choose dark mode or one of the available light theme styles.',
+                ),
+              ),
+              const ListTile(
+                leading: Icon(Icons.security_outlined),
+                title: Text('Account and privacy'),
+                subtitle: Text(
+                  'Sign-in is handled securely through Firebase Authentication. '
+                  'Review app permissions and account settings on your device.',
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Text(
+                  'VideoHub Pro • Made for your media experience',
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
           ),
