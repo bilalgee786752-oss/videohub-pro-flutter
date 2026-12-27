@@ -392,7 +392,7 @@ autoPlayEnabled =
     if (!mounted) return;
     setState(() {
       items.insert(0, item);
-      selectedTab = 2;
+      selectedTab = 3;
       urlController.clear();
       nameController.clear();
     });
@@ -835,10 +835,15 @@ Future<void> _clearSearchHistory() async {
     autoPlayEnabled: autoPlayEnabled,
           searchHistoryClearVersion: searchHistoryClearVersion,
     onExplore: () => setState(() => selectedTab = 1),
-    onDownloads: () => setState(() => selectedTab = 2),
+    onDownloads: () => setState(() => selectedTab = 3),
     onLibrary: () => setState(() => selectedTab = 3),
   ),
-  ExploreTab(onAdd: () => setState(() => selectedTab = 2)),
+  ExploreTab(onAdd: () => setState(() => selectedTab = 3)),
+  const EmptyTab(
+    icon: Icons.sports_esports_outlined,
+    title: 'Games',
+    message: 'The Game Hub is coming soon.',
+  ),
   DownloadsTab(
     items: items,
     onOpen: _openDownload,
@@ -847,7 +852,6 @@ Future<void> _clearSearchHistory() async {
     onDelete: _deleteItem,
     onAdd: _showAddDialog,
   ),
-  LibraryTab(downloads: completed),
   SettingsTab(
     darkMode: widget.darkMode,
     lightStyle: widget.lightStyle,
@@ -885,7 +889,7 @@ onGoogleSignIn: _signInWithGoogle,
       body: !loaded
           ? const Center(child: CircularProgressIndicator())
           : IndexedStack(index: selectedTab, children: pages),
-      floatingActionButton: selectedTab == 2
+      floatingActionButton: selectedTab == 3
           ? FloatingActionButton.extended(
               onPressed: _showAddDialog,
               icon: const Icon(Icons.add),
@@ -910,12 +914,12 @@ onGoogleSignIn: _signInWithGoogle,
           NavigationDestination(
             icon: Icon(Icons.download_outlined),
             selectedIcon: Icon(Icons.download),
-            label: 'Downloads',
+            label: 'Game',
           ),
           NavigationDestination(
-            icon: Icon(Icons.video_library_outlined),
-            selectedIcon: Icon(Icons.video_library),
-            label: 'Library',
+            icon: Icon(Icons.download_outlined),
+            selectedIcon: Icon(Icons.download),
+            label: 'Download',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
