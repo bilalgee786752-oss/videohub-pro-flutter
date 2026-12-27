@@ -583,7 +583,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       try {
         item.publicUri = await downloadStorageChannel.invokeMethod<String>(
           'copyToPublicDownloads',
-          {'sourcePath': item.path, 'fileName': item.name,
+          {'sourcePath': item.path, 'fileName': item.path.split(Platform.pathSeparator).last,
            'folder': item.kind == 'Audio' ? 'Music' : 'Videos'},
         );
       } on PlatformException catch (e) {
@@ -2969,11 +2969,11 @@ final hasMoreDeviceItems =
                   return Column(
                     children: [
                       const ListTile(
-                leading: Icon(Icons.folder_outlined),
-                title: Text('Download location'),
-                subtitle: Text('Internal Storage/Download/VideoHub Pro'),
-              ),
-              ListTile(
+                        leading: Icon(Icons.folder_outlined),
+                        title: Text('Download location'),
+                        subtitle: Text('Internal Storage/Download/VideoHub Pro'),
+                      ),
+                      ListTile(
                         leading: const Icon(Icons.phone_android),
                         title: const Text('Downloaded files'),
                         subtitle: Text(
