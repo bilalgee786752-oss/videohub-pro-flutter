@@ -608,7 +608,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
         item.error = 'Saved in app storage; selected folder copy unavailable: ${e.message ?? 'Unknown error'}';
       }
     } on DioException catch (e) {
-      if (item.status != 'Paused' && !CancelToken.isCancel(e)) {
+      if (item.status != 'Paused' && item.status != 'Cancelled' && !CancelToken.isCancel(e)) {
         item.status = 'Failed';
         item.error = e.message ?? 'Download failed';
       }
@@ -658,7 +658,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
   }
 
   Future<void> _resumeItem(DownloadItem item) async {
-    if (item.status != 'Paused' && item.status != 'Failed') return;
+    if (item.status != 'Paused' && item.status != 'Failed' && item.status != 'Cancelled') return;
     final pending = items
         .where((entry) =>
             entry.status == 'Queued' || entry.status == 'Downloading')
@@ -673,6 +673,17 @@ Future<void> _setAutoPlayEnabled(bool value) async {
     });
     await _saveItems();
     _processQueue();
+  }
+
+  Future<void> _cancelItem(DownloadItem item) async {
+    if (item.status != 'Queued' && item.status != 'Downloading') return;
+    setState(() {
+      item.status = 'Cancelled';
+      item.error = null;
+    });
+    cancelTokens[item]?.cancel('Cancelled by user');
+    await _saveItems();
+    if (mounted) _message('Download cancelled. You can retry it from the menu.');
   }
 
   Future<void> _deleteItem(DownloadItem item) async {
@@ -849,6 +860,7 @@ Future<void> _clearSearchHistory() async {
     onOpen: _openDownload,
     onPause: _pauseItem,
     onResume: _resumeItem,
+    onCancel: _cancelItem,
     onDelete: _deleteItem,
     onAdd: _showAddDialog,
   ),
@@ -2069,6 +2081,7 @@ class DownloadsTab extends StatefulWidget {
     required this.onOpen,
     required this.onPause,
     required this.onResume,
+    required this.onCancel,
     required this.onDelete,
     required this.onAdd,
   });
@@ -2077,6 +2090,7 @@ class DownloadsTab extends StatefulWidget {
   final ValueChanged<DownloadItem> onOpen;
   final ValueChanged<DownloadItem> onPause;
   final ValueChanged<DownloadItem> onResume;
+  final ValueChanged<DownloadItem> onCancel;
   final ValueChanged<DownloadItem> onDelete;
   final VoidCallback onAdd;
 
@@ -2149,7 +2163,7 @@ class _DownloadsTabState extends State<DownloadsTab>
           b.name.toLowerCase().compareTo(a.name.toLowerCase()));
     }
 
-    final statuses = ['All', 'Downloading', 'Queued', 'Paused', 'Failed', 'Completed'];
+    final statuses = ['All', 'Downloading', 'Queued', 'Paused', 'Failed', 'Cancelled', 'Completed'];
 
     return Column(
       children: [
@@ -2287,6 +2301,7 @@ class _DownloadsTabState extends State<DownloadsTab>
                         if (value == 'open') widget.onOpen(item);
                         if (value == 'pause') widget.onPause(item);
                         if (value == 'resume') widget.onResume(item);
+                        if (value == 'cancel') widget.onCancel(item);
                         if (value == 'delete') widget.onDelete(item);
                       },
                       itemBuilder: (_) => [
@@ -2300,7 +2315,12 @@ class _DownloadsTabState extends State<DownloadsTab>
                             value: 'pause',
                             child: Text('Pause'),
                           ),
-                        if (item.status == 'Paused' || item.status == 'Failed')
+                        if (item.status == 'Downloading' || item.status == 'Queued')
+                          const PopupMenuItem(
+                            value: 'cancel',
+                            child: Text('Cancel download'),
+                          ),
+                        if (item.status == 'Paused' || item.status == 'Failed' || item.status == 'Cancelled')
                           const PopupMenuItem(
                             value: 'resume',
                             child: Text('Resume / Retry'),
