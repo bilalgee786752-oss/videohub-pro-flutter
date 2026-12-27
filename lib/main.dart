@@ -2169,6 +2169,29 @@ class _DownloadsTabState extends State<DownloadsTab>
   String downloadStatusFilter = 'All';
   String downloadSort = 'Newest';
 
+  Future<void> _confirmDelete(DownloadItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete download?'),
+        content: Text(
+          'Delete "${item.name}" from this device? This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) widget.onDelete(item);
+  }
+
   Widget _buildDownloads() {
     if (widget.items.isEmpty) {
       return _emptyState(
@@ -2370,7 +2393,7 @@ class _DownloadsTabState extends State<DownloadsTab>
                         if (value == 'pause') widget.onPause(item);
                         if (value == 'resume') widget.onResume(item);
                         if (value == 'cancel') widget.onCancel(item);
-                        if (value == 'delete') widget.onDelete(item);
+                        if (value == 'delete') _confirmDelete(item);
                       },
                       itemBuilder: (_) => [
                         if (completed)
