@@ -590,7 +590,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
             {
               'treeUri': customTreeUri,
               'sourcePath': item.path,
-              'fileName': item.path.split(Platform.pathSeparator).last,
+              'fileName': item.name,
               'mimeType': item.kind == 'Audio' ? 'audio/*' : 'video/*',
             },
           );
@@ -599,7 +599,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
             'copyToPublicDownloads',
             {
               'sourcePath': item.path,
-              'fileName': item.path.split(Platform.pathSeparator).last,
+              'fileName': item.name,
               'folder': item.kind == 'Audio' ? 'Music' : 'Videos',
             },
           );
