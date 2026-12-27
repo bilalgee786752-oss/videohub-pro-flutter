@@ -2250,6 +2250,21 @@ class _DownloadsTabState extends State<DownloadsTab>
     }
 
     final statuses = ['All', 'Downloading', 'Queued', 'Paused', 'Failed', 'Cancelled', 'Completed'];
+    if (filteredItems.isEmpty) {
+      return _emptyState(
+        Icons.search_off,
+        'No matching downloads',
+        'Try a different search or status filter.',
+        action: OutlinedButton.icon(
+          onPressed: () => setState(() {
+            downloadSearch = '';
+            downloadStatusFilter = 'All';
+          }),
+          icon: const Icon(Icons.clear),
+          label: const Text('Clear search and filters'),
+        ),
+      );
+    }
     final downloadCounts = <String, int>{
       for (final status in ['Downloading', 'Queued', 'Paused', 'Failed', 'Completed'])
         status: widget.items.where((item) => item.status == status).length,
