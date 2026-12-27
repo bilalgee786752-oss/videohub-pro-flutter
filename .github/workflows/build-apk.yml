@@ -43,6 +43,7 @@ jobs:
           source = """package PACKAGE_NAME
 
           import android.content.ContentValues
+          import android.content.Intent
           import android.net.Uri
           import android.os.Build
           import android.provider.MediaStore
@@ -54,12 +55,59 @@ jobs:
 
           class MainActivity : FlutterActivity() {
               private val channelName = "videohub_pro/download_storage"
+              private val folderRequestCode = 7412
+              private var pendingFolderResult: MethodChannel.Result? = null
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == folderRequestCode) {
+                      val result = pendingFolderResult
+                      pendingFolderResult = null
+                      if (resultCode == RESULT_OK && data?.data != null) {
+                          val treeUri = data.data!!
+                          val flags = data.flags and
+                              (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                          contentResolver.takePersistableUriPermission(treeUri, flags)
+                          result?.success(treeUri.toString())
+                      } else {
+                          result?.success(null)
+                      }
+                  }
+              }
 
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
                       .setMethodCallHandler { call, result ->
                           when (call.method) {
+                              "chooseDownloadFolder" -> {
+                                  if (pendingFolderResult != null) {
+                                      result.error("PICKER_BUSY", "A folder selection is already open", null)
+                                  } else {
+                                      pendingFolderResult = result
+                                      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                                          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                              Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                              Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                                      }
+                                      startActivityForResult(intent, folderRequestCode)
+                                  }
+                              }
+                              "copyToChosenFolder" -> {
+                                  val treeUri = call.argument<String>("treeUri")
+                                  val sourcePath = call.argument<String>("sourcePath")
+                                  val fileName = call.argument<String>("fileName")
+                                  val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                                  if (treeUri.isNullOrBlank() || sourcePath.isNullOrBlank() || fileName.isNullOrBlank()) {
+                                      result.error("INVALID_ARGUMENT", "Missing selected folder or file details", null)
+                                  } else {
+                                      try {
+                                          result.success(copyToChosenFolder(treeUri, sourcePath, fileName, mimeType))
+                                      } catch (error: Exception) {
+                                          result.error("SAVE_FAILED", error.message, null)
+                                      }
+                                  }
+                              }
                               "copyToPublicDownloads" -> {
                                   val sourcePath = call.argument<String>("sourcePath")
                                   val fileName = call.argument<String>("fileName")
@@ -86,6 +134,26 @@ jobs:
                               else -> result.notImplemented()
                           }
                       }
+              }
+
+              private fun copyToChosenFolder(treeUri: String, sourcePath: String, fileName: String, mimeType: String): String {
+                  val source = File(sourcePath)
+                  if (!source.exists()) throw IllegalStateException("Downloaded source file not found")
+                  val tree = Uri.parse(treeUri)
+                  val documentId = android.provider.DocumentsContract.getTreeDocumentId(tree)
+                  val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
+                  val destination = android.provider.DocumentsContract.createDocument(
+                      contentResolver, parent, mimeType, fileName
+                  ) ?: throw IllegalStateException("Could not create file in selected folder")
+                  try {
+                      val output = contentResolver.openOutputStream(destination)
+                          ?: throw IllegalStateException("Could not open selected folder output")
+                      output.use { stream -> FileInputStream(source).use { input -> input.copyTo(stream) } }
+                      return destination.toString()
+                  } catch (error: Exception) {
+                      contentResolver.delete(destination, null, null)
+                      throw error
+                  }
               }
 
               private fun copyToDownloads(sourcePath: String, fileName: String, folder: String): String {
