@@ -912,8 +912,8 @@ onGoogleSignIn: _signInWithGoogle,
             label: 'Explore',
           ),
           NavigationDestination(
-            icon: Icon(Icons.download_outlined),
-            selectedIcon: Icon(Icons.download),
+            icon: Icon(Icons.sports_esports_outlined),
+            selectedIcon: Icon(Icons.sports_esports),
             label: 'Game',
           ),
           NavigationDestination(
