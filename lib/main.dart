@@ -675,6 +675,41 @@ Future<void> _setAutoPlayEnabled(bool value) async {
     _processQueue();
   }
 
+  Future<void> _pauseAllDownloads() async {
+    final activeItems = items.where((item) =>
+        item.status == 'Downloading' || item.status == 'Queued').toList();
+    if (activeItems.isEmpty) return;
+    setState(() {
+      for (final item in activeItems) {
+        item.status = 'Paused';
+        cancelTokens[item]?.cancel('Paused all by user');
+      }
+    });
+    await _saveItems();
+    if (mounted) _message('All active and queued downloads paused.');
+  }
+
+  Future<void> _resumeAllDownloads() async {
+    final pending = items.where((item) =>
+        item.status == 'Queued' || item.status == 'Downloading').length;
+    final availableSlots = 5 - pending;
+    if (availableSlots <= 0) {
+      _message('The queue already has 5 active or queued tasks.');
+      return;
+    }
+    final pausedItems = items.where((item) => item.status == 'Paused').take(availableSlots).toList();
+    if (pausedItems.isEmpty) return;
+    setState(() {
+      for (final item in pausedItems) {
+        item.status = 'Queued';
+        item.error = null;
+      }
+    });
+    await _saveItems();
+    _processQueue();
+    if (mounted) _message('Resumed ' + pausedItems.length.toString() + ' download(s).');
+  }
+
   Future<void> _cancelItem(DownloadItem item) async {
     if (item.status != 'Queued' && item.status != 'Downloading') return;
     setState(() {
@@ -861,6 +896,8 @@ Future<void> _clearSearchHistory() async {
     onPause: _pauseItem,
     onResume: _resumeItem,
     onCancel: _cancelItem,
+    onPauseAll: _pauseAllDownloads,
+    onResumeAll: _resumeAllDownloads,
     onDelete: _deleteItem,
     onAdd: _showAddDialog,
   ),
@@ -2082,6 +2119,8 @@ class DownloadsTab extends StatefulWidget {
     required this.onPause,
     required this.onResume,
     required this.onCancel,
+    required this.onPauseAll,
+    required this.onResumeAll,
     required this.onDelete,
     required this.onAdd,
   });
@@ -2091,6 +2130,8 @@ class DownloadsTab extends StatefulWidget {
   final ValueChanged<DownloadItem> onPause;
   final ValueChanged<DownloadItem> onResume;
   final ValueChanged<DownloadItem> onCancel;
+  final VoidCallback onPauseAll;
+  final VoidCallback onResumeAll;
   final ValueChanged<DownloadItem> onDelete;
   final VoidCallback onAdd;
 
@@ -2209,6 +2250,33 @@ class _DownloadsTabState extends State<DownloadsTab>
             ],
           ),
         ),
+        if (widget.items.any((item) => item.status == 'Downloading' || item.status == 'Queued' || item.status == 'Paused'))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                if (widget.items.any((item) => item.status == 'Downloading' || item.status == 'Queued'))
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: widget.onPauseAll,
+                      icon: const Icon(Icons.pause_circle_outline),
+                      label: const Text('Pause all'),
+                    ),
+                  ),
+                if (widget.items.any((item) => item.status == 'Downloading' || item.status == 'Queued') &&
+                    widget.items.any((item) => item.status == 'Paused'))
+                  const SizedBox(width: 8),
+                if (widget.items.any((item) => item.status == 'Paused'))
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: widget.onResumeAll,
+                      icon: const Icon(Icons.play_circle_outline),
+                      label: const Text('Resume all'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         SizedBox(
           height: 48,
           child: ListView(
