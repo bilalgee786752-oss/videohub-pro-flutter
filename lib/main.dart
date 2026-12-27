@@ -8,6 +8,8 @@ import 'package:dio/dio.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+const MethodChannel downloadStorageChannel = MethodChannel('videohub_pro/download_storage');
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -70,6 +72,7 @@ class DownloadItem {
     this.progress = 0,
     this.status = 'Queued',
     this.error,
+    this.publicUri,
   });
 
   final String url;
@@ -79,6 +82,7 @@ class DownloadItem {
   double progress;
   String status;
   String? error;
+  String? publicUri;
 
   String get partialPath => '$path.part';
 
@@ -90,6 +94,7 @@ class DownloadItem {
         'progress': progress,
         'status': status,
         'error': error,
+        'publicUri': publicUri,
       };
 
   factory DownloadItem.fromJson(Map<String, dynamic> json) => DownloadItem(
@@ -100,6 +105,7 @@ class DownloadItem {
         progress: (json['progress'] as num?)?.toDouble() ?? 0,
         status: json['status'] as String? ?? 'Queued',
         error: json['error'] as String?,
+        publicUri: json['publicUri'] as String?,
       );
 }
 
@@ -574,6 +580,15 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       item.progress = 1;
       item.status = 'Completed';
       item.error = null;
+      try {
+        item.publicUri = await downloadStorageChannel.invokeMethod<String>(
+          'copyToPublicDownloads',
+          {'sourcePath': item.path, 'fileName': item.name,
+           'folder': item.kind == 'Audio' ? 'Music' : 'Videos'},
+        );
+      } on PlatformException catch (e) {
+        item.error = 'Saved in app storage; public copy unavailable: ${e.message ?? 'Unknown error'}';
+      }
     } on DioException catch (e) {
       if (item.status != 'Paused' && !CancelToken.isCancel(e)) {
         item.status = 'Failed';
@@ -646,6 +661,13 @@ Future<void> _setAutoPlayEnabled(bool value) async {
     if (item.status == 'Downloading') {
       _message('Pause this download before deleting it.');
       return;
+    }
+    if (item.publicUri != null) {
+      try {
+        await downloadStorageChannel.invokeMethod<bool>(
+          'deletePublicDownload', {'uri': item.publicUri},
+        );
+      } on PlatformException catch (_) {}
     }
     for (final path in [item.path, item.partialPath]) {
       final file = File(path);
@@ -2946,7 +2968,12 @@ final hasMoreDeviceItems =
                       .toList();
                   return Column(
                     children: [
-                      ListTile(
+                      const ListTile(
+                leading: Icon(Icons.folder_outlined),
+                title: Text('Download location'),
+                subtitle: Text('Internal Storage/Download/VideoHub Pro'),
+              ),
+              ListTile(
                         leading: const Icon(Icons.phone_android),
                         title: const Text('Downloaded files'),
                         subtitle: Text(
