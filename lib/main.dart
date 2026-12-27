@@ -2062,7 +2062,7 @@ class ExploreTab extends StatelessWidget {
       );
 }
 
-class DownloadsTab extends StatelessWidget {
+class DownloadsTab extends StatefulWidget {
   const DownloadsTab({
     super.key,
     required this.items,
@@ -2081,14 +2081,43 @@ class DownloadsTab extends StatelessWidget {
   final VoidCallback onAdd;
 
   @override
-  Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return EmptyTab(
-        icon: Icons.download_outlined,
-        title: 'No downloads yet',
-        message: 'Add an authorized direct media URL to start a download.',
+  State<DownloadsTab> createState() => _DownloadsTabState();
+}
+
+class _DownloadsTabState extends State<DownloadsTab>
+    with SingleTickerProviderStateMixin {
+  late final TabController tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    tabController = TabController(length: 4, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    tabController.dispose();
+    super.dispose();
+  }
+
+  Widget _emptyState(IconData icon, String title, String message,
+      {Widget? action}) {
+    return EmptyTab(
+      icon: icon,
+      title: title,
+      message: message,
+      action: action,
+    );
+  }
+
+  Widget _buildDownloads() {
+    if (widget.items.isEmpty) {
+      return _emptyState(
+        Icons.download_outlined,
+        'No downloads yet',
+        'Add an authorized direct media URL to start a download.',
         action: FilledButton.icon(
-          onPressed: onAdd,
+          onPressed: widget.onAdd,
           icon: const Icon(Icons.add),
           label: const Text('Add download'),
         ),
@@ -2097,9 +2126,9 @@ class DownloadsTab extends StatelessWidget {
 
     return ListView.builder(
       padding: const EdgeInsets.all(12),
-      itemCount: items.length,
+      itemCount: widget.items.length,
       itemBuilder: (context, index) {
-        final item = items[index];
+        final item = widget.items[index];
         final completed = item.status == 'Completed';
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
@@ -2138,10 +2167,10 @@ class DownloadsTab extends StatelessWidget {
             ),
             trailing: PopupMenuButton<String>(
               onSelected: (value) {
-                if (value == 'open') onOpen(item);
-                if (value == 'pause') onPause(item);
-                if (value == 'resume') onResume(item);
-                if (value == 'delete') onDelete(item);
+                if (value == 'open') widget.onOpen(item);
+                if (value == 'pause') widget.onPause(item);
+                if (value == 'resume') widget.onResume(item);
+                if (value == 'delete') widget.onDelete(item);
               },
               itemBuilder: (_) => [
                 if (completed)
@@ -2171,7 +2200,110 @@ class DownloadsTab extends StatelessWidget {
       },
     );
   }
-}class LibraryTab extends StatefulWidget {
+
+  Widget _buildMediaList({required bool audio}) {
+    final media = widget.items.where((item) =>
+        item.status == 'Completed' &&
+        (audio ? item.kind == 'Audio' : item.kind != 'Audio')).toList();
+
+    if (media.isEmpty) {
+      return _emptyState(
+        audio ? Icons.music_note_outlined : Icons.video_library_outlined,
+        audio ? 'No music downloaded' : 'No videos downloaded',
+        audio
+            ? 'Completed audio downloads will appear here.'
+            : 'Completed video downloads will appear here.',
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: media.length,
+      itemBuilder: (context, index) {
+        final item = media[index];
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ListTile(
+            leading: Icon(
+              audio ? Icons.music_note : Icons.play_circle_outline,
+              size: 30,
+            ),
+            title: Text(
+              item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: const Text('Downloaded'),
+            onTap: () => widget.onOpen(item),
+            trailing: PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'open') widget.onOpen(item);
+                if (value == 'delete') widget.onDelete(item);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'open', child: Text('Open file')),
+                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPrivate() {
+    return _emptyState(
+      Icons.lock_outline,
+      'Private files',
+      'Your private space will be set up here. Files will not be moved or hidden until you choose them.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'My Files',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
+        ),
+        Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: TabBar(
+            controller: tabController,
+            isScrollable: true,
+            tabs: const [
+              Tab(icon: Icon(Icons.downloading_outlined), text: 'Downloads'),
+              Tab(icon: Icon(Icons.video_library_outlined), text: 'Videos'),
+              Tab(icon: Icon(Icons.music_note_outlined), text: 'Music'),
+              Tab(icon: Icon(Icons.lock_outline), text: 'Private'),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: tabController,
+            children: [
+              _buildDownloads(),
+              _buildMediaList(audio: false),
+              _buildMediaList(audio: true),
+              _buildPrivate(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+class LibraryTab extends StatefulWidget {
   const LibraryTab({super.key, required this.downloads});
   final List<DownloadItem> downloads;
 
