@@ -466,6 +466,25 @@ Future<void> _setAutoPlayEnabled(bool value) async {
   });
   await widget.prefs.setBool('autoPlayEnabled', value);
 }
+  Future<void> _moveQueuedDownload(DownloadItem item, int direction) async {
+    if (item.status != 'Queued') return;
+    final queuedIndexes = <int>[];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].status == 'Queued') queuedIndexes.add(i);
+    }
+    final currentIndex = queuedIndexes.indexOf(items.indexOf(item));
+    final targetIndex = currentIndex + direction;
+    if (currentIndex < 0 || targetIndex < 0 || targetIndex >= queuedIndexes.length) return;
+    final from = queuedIndexes[currentIndex];
+    final to = queuedIndexes[targetIndex];
+    setState(() {
+      final moved = items.removeAt(from);
+      items.insert(to, moved);
+    });
+    await _saveItems();
+    _processQueue();
+  }
+
   void _processQueue() {
   if (processingQueue || !loaded || !networkReady) return;
 
@@ -899,6 +918,7 @@ Future<void> _clearSearchHistory() async {
     onPauseAll: _pauseAllDownloads,
     onResumeAll: _resumeAllDownloads,
     onDelete: _deleteItem,
+    onMoveQueued: _moveQueuedDownload,
     onAdd: _showAddDialog,
   ),
   SettingsTab(
@@ -2122,6 +2142,7 @@ class DownloadsTab extends StatefulWidget {
     required this.onPauseAll,
     required this.onResumeAll,
     required this.onDelete,
+    required this.onMoveQueued,
     required this.onAdd,
   });
 
@@ -2133,6 +2154,7 @@ class DownloadsTab extends StatefulWidget {
   final VoidCallback onPauseAll;
   final VoidCallback onResumeAll;
   final ValueChanged<DownloadItem> onDelete;
+  final void Function(DownloadItem, int) onMoveQueued;
   final VoidCallback onAdd;
 
   @override
@@ -2394,6 +2416,8 @@ class _DownloadsTabState extends State<DownloadsTab>
                         if (value == 'resume') widget.onResume(item);
                         if (value == 'cancel') widget.onCancel(item);
                         if (value == 'delete') _confirmDelete(item);
+                        if (value == 'move_up') widget.onMoveQueued(item, -1);
+                        if (value == 'move_down') widget.onMoveQueued(item, 1);
                       },
                       itemBuilder: (_) => [
                         if (completed)
@@ -2401,6 +2425,16 @@ class _DownloadsTabState extends State<DownloadsTab>
                             value: 'open',
                             child: Text('Open file'),
                           ),
+                        if (item.status == 'Queued') ...[
+                          const PopupMenuItem(
+                            value: 'move_up',
+                            child: Text('Move up in queue'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'move_down',
+                            child: Text('Move down in queue'),
+                          ),
+                        ],
                         if (item.status == 'Downloading')
                           const PopupMenuItem(
                             value: 'pause',
