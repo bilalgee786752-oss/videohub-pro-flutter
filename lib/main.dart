@@ -2110,6 +2110,9 @@ class _DownloadsTabState extends State<DownloadsTab>
     );
   }
 
+  String downloadSearch = '';
+  String downloadStatusFilter = 'All';
+
   Widget _buildDownloads() {
     if (widget.items.isEmpty) {
       return _emptyState(
@@ -2124,80 +2127,154 @@ class _DownloadsTabState extends State<DownloadsTab>
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: widget.items.length,
-      itemBuilder: (context, index) {
-        final item = widget.items[index];
-        final completed = item.status == 'Completed';
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            leading: CircleAvatar(
-              child: Icon(
-                item.kind == 'Audio' ? Icons.music_note : Icons.movie,
-              ),
-            ),
-            title: Text(
-              item.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${item.kind} • ${item.status}'),
-                if (item.status == 'Downloading' || completed) ...[
-                  const SizedBox(height: 7),
-                  LinearProgressIndicator(
-                    value: item.progress > 0 ? item.progress : null,
-                  ),
-                  Text('${(item.progress * 100).toStringAsFixed(0)}%'),
-                ],
-                if (item.status == 'Paused')
-                  const Text('Partial file saved. Resume when ready.'),
-                if (item.error != null)
-                  Text(
-                    item.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+    final query = downloadSearch.trim().toLowerCase();
+    final filteredItems = widget.items.where((item) {
+      final matchesQuery = query.isEmpty ||
+          item.name.toLowerCase().contains(query) ||
+          item.kind.toLowerCase().contains(query) ||
+          item.status.toLowerCase().contains(query);
+      final matchesStatus = downloadStatusFilter == 'All' ||
+          item.status == downloadStatusFilter;
+      return matchesQuery && matchesStatus;
+    }).toList();
+
+    final statuses = ['All', 'Downloading', 'Queued', 'Paused', 'Failed', 'Completed'];
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: TextField(
+            onChanged: (value) => setState(() => downloadSearch = value),
+            decoration: InputDecoration(
+              hintText: 'Search downloads',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: downloadSearch.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () => setState(() => downloadSearch = ''),
+                      icon: const Icon(Icons.clear),
                     ),
-                  ),
-              ],
-            ),
-            trailing: PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'open') widget.onOpen(item);
-                if (value == 'pause') widget.onPause(item);
-                if (value == 'resume') widget.onResume(item);
-                if (value == 'delete') widget.onDelete(item);
-              },
-              itemBuilder: (_) => [
-                if (completed)
-                  const PopupMenuItem(
-                    value: 'open',
-                    child: Text('Open file'),
-                  ),
-                if (item.status == 'Downloading')
-                  const PopupMenuItem(
-                    value: 'pause',
-                    child: Text('Pause'),
-                  ),
-                if (item.status == 'Paused' || item.status == 'Failed')
-                  const PopupMenuItem(
-                    value: 'resume',
-                    child: Text('Resume / Retry'),
-                  ),
-                if (item.status != 'Downloading')
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Delete'),
-                  ),
-              ],
+              border: const OutlineInputBorder(),
+              isDense: true,
             ),
           ),
-        );
-      },
+        ),
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            children: statuses.map((status) {
+              final count = status == 'All'
+                  ? widget.items.length
+                  : widget.items.where((item) => item.status == status).length;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text('$status ($count)'),
+                  selected: downloadStatusFilter == status,
+                  onSelected: (_) => setState(() => downloadStatusFilter = status),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        if (filteredItems.isEmpty)
+          Expanded(
+            child: _emptyState(
+              Icons.search_off,
+              'No matching downloads',
+              'Try another search or status filter.',
+              action: TextButton(
+                onPressed: () => setState(() {
+                  downloadSearch = '';
+                  downloadStatusFilter = 'All';
+                }),
+                child: const Text('Clear filters'),
+              ),
+            ),
+          )
+        else
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: filteredItems.length,
+              itemBuilder: (context, index) {
+                final item = filteredItems[index];
+                final completed = item.status == 'Completed';
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      child: Icon(
+                        item.kind == 'Audio' ? Icons.music_note : Icons.movie,
+                      ),
+                    ),
+                    title: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${item.kind} • ${item.status}'),
+                        if (item.status == 'Downloading' || completed) ...[
+                          const SizedBox(height: 7),
+                          LinearProgressIndicator(
+                            value: item.progress > 0 ? item.progress : null,
+                          ),
+                          Text('${(item.progress * 100).toStringAsFixed(0)}%'),
+                        ],
+                        if (item.status == 'Paused')
+                          const Text('Partial file saved. Resume when ready.'),
+                        if (item.error != null)
+                          Text(
+                            item.error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                      ],
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (value) {
+                        if (value == 'open') widget.onOpen(item);
+                        if (value == 'pause') widget.onPause(item);
+                        if (value == 'resume') widget.onResume(item);
+                        if (value == 'delete') widget.onDelete(item);
+                      },
+                      itemBuilder: (_) => [
+                        if (completed)
+                          const PopupMenuItem(
+                            value: 'open',
+                            child: Text('Open file'),
+                          ),
+                        if (item.status == 'Downloading')
+                          const PopupMenuItem(
+                            value: 'pause',
+                            child: Text('Pause'),
+                          ),
+                        if (item.status == 'Paused' || item.status == 'Failed')
+                          const PopupMenuItem(
+                            value: 'resume',
+                            child: Text('Resume / Retry'),
+                          ),
+                        if (item.status != 'Downloading')
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete'),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 
