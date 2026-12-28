@@ -2492,18 +2492,37 @@ class _DownloadsTabState extends State<DownloadsTab>
   }
 
   Future<void> _restorePrivateFile(Map<String, dynamic> item) async {
+    File? restored;
     try {
-      final restored = await _decryptPrivateFile(item, preview: false);
+      restored = await _decryptPrivateFile(item, preview: false);
+      final bytes = await restored.readAsBytes();
+      final destination = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save restored private file',
+        fileName: _safePrivateName(item['name'] as String),
+        bytes: bytes,
+      );
+      if (destination == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Export cancelled.')),
+          );
+        }
+        return;
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Restored copy saved: ${restored.path}')),
+          SnackBar(content: Text('File exported successfully: $destination')),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Restore failed: $error')),
+          SnackBar(content: Text('Export failed: $error')),
         );
+      }
+    } finally {
+      if (restored != null && await restored.exists()) {
+        await restored.delete();
       }
     }
   }
