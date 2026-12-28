@@ -74,6 +74,9 @@ class DownloadItem {
     this.status = 'Queued',
     this.error,
     this.publicUri,
+    this.downloadedBytes = 0,
+    this.totalBytes = -1,
+    this.speedBytesPerSecond = 0,
   });
 
   final String url;
@@ -84,6 +87,10 @@ class DownloadItem {
   String status;
   String? error;
   String? publicUri;
+  int downloadedBytes;
+  int totalBytes;
+  double speedBytesPerSecond;
+  DateTime? startedAt;
 
   String get partialPath => '$path.part';
 
@@ -96,6 +103,8 @@ class DownloadItem {
         'status': status,
         'error': error,
         'publicUri': publicUri,
+        'downloadedBytes': downloadedBytes,
+        'totalBytes': totalBytes,
       };
 
   factory DownloadItem.fromJson(Map<String, dynamic> json) => DownloadItem(
@@ -107,6 +116,8 @@ class DownloadItem {
         status: json['status'] as String? ?? 'Queued',
         error: json['error'] as String?,
         publicUri: json['publicUri'] as String?,
+        downloadedBytes: (json['downloadedBytes'] as num?)?.toInt() ?? 0,
+        totalBytes: (json['totalBytes'] as num?)?.toInt() ?? -1,
       );
 }
 
@@ -525,6 +536,11 @@ Future<void> _setAutoPlayEnabled(bool value) async {
   }
   Future<void> _download(DownloadItem item) async {
     final token = CancelToken();
+    final stopwatch = Stopwatch()..start();
+    var lastSampleTime = stopwatch.elapsedMilliseconds;
+    var lastSampleBytes = 0;
+    item.startedAt = DateTime.now();
+    item.speedBytesPerSecond = 0;
     cancelTokens[item] = token;
     try {
       final partial = File(item.partialPath);
@@ -555,12 +571,15 @@ Future<void> _setAutoPlayEnabled(bool value) async {
           ) ??
           -1;
       var total = contentLength > 0 ? contentLength + offset : -1;
+      item.totalBytes = total;
+      item.downloadedBytes = offset;
       final contentRange =
           response.headers.value('content-range') ?? '';
       final rangeMatch = RegExp(r'/(\d+)$').firstMatch(contentRange);
       if (rangeMatch != null) {
         total = int.tryParse(rangeMatch.group(1)!) ?? total;
       }
+      item.totalBytes = total;
 
       final sink = partial.openSync(
         mode: offset > 0 ? FileMode.append : FileMode.write,
@@ -575,11 +594,19 @@ Future<void> _setAutoPlayEnabled(bool value) async {
           if (token.isCancelled) break;
           sink.writeFromSync(chunk);
           received += chunk.length;
-          if (total > 0 && mounted) {
-            setState(() {
-              item.progress = (received / total).clamp(0.0, 1.0);
-            });
+          item.downloadedBytes = received;
+          final nowMs = stopwatch.elapsedMilliseconds;
+          final sampleMs = nowMs - lastSampleTime;
+          if (sampleMs >= 400) {
+            item.speedBytesPerSecond =
+                (received - lastSampleBytes) * 1000 / sampleMs;
+            lastSampleTime = nowMs;
+            lastSampleBytes = received;
           }
+          if (total > 0) {
+            item.progress = (received / total).clamp(0.0, 1.0);
+          }
+          if (mounted) setState(() {});
         }
       } finally {
         sink.closeSync();
@@ -598,6 +625,9 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       if (await destination.exists()) await destination.delete();
       await partial.rename(item.path);
       item.progress = 1;
+      item.downloadedBytes = received;
+      if (total > 0) item.totalBytes = total;
+      item.speedBytesPerSecond = 0;
       item.status = 'Completed';
       item.error = null;
       try {
@@ -663,6 +693,8 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       } catch (_) {}
     }
 
+    stopwatch.stop();
+    item.speedBytesPerSecond = 0;
     await _saveItems();
     if (mounted) setState(() {});
 
@@ -802,7 +834,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
               const SizedBox(height: 8),
               const Text(
                 'Use a direct media file link that you own or are allowed to save. '
-                'Protected streaming pages and restricted platform links are not supported.',
+                'Protected streaming pages and restricted platform links are not supported. This direct-link downloader uses the source original quality; quality choices and estimated size are unavailable unless the source provides selectable variants or size metadata.',
                 style: TextStyle(fontSize: 12),
               ),
             ],
@@ -2422,6 +2454,11 @@ class _DownloadsTabState extends State<DownloadsTab>
                             value: item.progress > 0 ? item.progress : null,
                           ),
                           Text('${(item.progress * 100).toStringAsFixed(0)}%'),
+                          Text('Downloaded: ${_formatDownloadBytes(item.downloadedBytes)} / ${item.totalBytes > 0 ? _formatDownloadBytes(item.totalBytes) : 'Size unavailable'}'),
+                          if (item.status == 'Downloading')
+                            Text('Speed: ${item.speedBytesPerSecond > 0 ? '${_formatDownloadBytes(item.speedBytesPerSecond.round())}/s' : 'Calculating…'}'),
+                          if (item.status == 'Downloading' && item.totalBytes > item.downloadedBytes && item.speedBytesPerSecond > 0)
+                            Text('Remaining: ${_formatDuration(((item.totalBytes - item.downloadedBytes) / item.speedBytesPerSecond).ceil())}'),
                         ],
                         if (item.status == 'Paused')
                           const Text('Partial file saved. Resume when ready.'),
@@ -2501,6 +2538,14 @@ class _DownloadsTabState extends State<DownloadsTab>
     );
   }
 
+  String _formatDuration(int seconds) {
+    if (seconds < 60) return '${seconds}s';
+    final minutes = seconds ~/ 60;
+    final remaining = seconds % 60;
+    if (minutes < 60) return '${minutes}m ${remaining}s';
+    return '${minutes ~/ 60}h ${minutes % 60}m';
+  }
+
   String _formatDownloadBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
@@ -2537,6 +2582,10 @@ class _DownloadsTabState extends State<DownloadsTab>
                 _detailRow('Status', item.status),
                 _detailRow('Progress', '${(item.progress * 100).toStringAsFixed(0)}%'),
                 _detailRow('File size', sizeText),
+                _detailRow('Downloaded / Total', '${_formatDownloadBytes(item.downloadedBytes)} / ${item.totalBytes > 0 ? _formatDownloadBytes(item.totalBytes) : 'Unavailable'}'),
+                _detailRow('Current speed', item.status == 'Downloading' && item.speedBytesPerSecond > 0 ? '${_formatDownloadBytes(item.speedBytesPerSecond.round())}/s' : 'Unavailable'),
+                _detailRow('Elapsed time', item.startedAt == null ? 'Unavailable after app restart' : _formatDuration(DateTime.now().difference(item.startedAt!).inSeconds)),
+                _detailRow('Estimated remaining', item.status == 'Downloading' && item.totalBytes > item.downloadedBytes && item.speedBytesPerSecond > 0 ? _formatDuration(((item.totalBytes - item.downloadedBytes) / item.speedBytesPerSecond).ceil()) : 'Unavailable'),
                 _detailRow(
                   'Location',
                   item.publicUri ?? item.path,
