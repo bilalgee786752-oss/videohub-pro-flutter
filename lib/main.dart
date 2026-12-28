@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:app_links/app_links.dart';
 import 'package:dio/dio.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
@@ -2310,6 +2311,9 @@ class _DownloadsTabState extends State<DownloadsTab>
   late final TabController tabController;
   Timer? elapsedRefreshTimer;
   static const FlutterSecureStorage _privatePinStorage = FlutterSecureStorage();
+  final AppLinks _privateAppLinks = AppLinks();
+  StreamSubscription<Uri>? _privateResetLinkSubscription;
+  bool _handlingPrivateResetLink = false;
   bool privatePinLoading = true;
   bool privatePinConfigured = false;
 
@@ -2578,7 +2582,113 @@ class _DownloadsTabState extends State<DownloadsTab>
     });
   }
 
-  Future<void> _showPrivatePinDialog({required bool setup}) async {
+  Future<void> _initPrivateResetLinks() async {
+    _privateResetLinkSubscription =
+        _privateAppLinks.uriLinkStream.listen((uri) {
+      _handlePrivatePinResetLink(uri);
+    });
+    try {
+      final initialLink = await _privateAppLinks.getInitialLink();
+      if (initialLink != null) {
+        await _handlePrivatePinResetLink(initialLink);
+      }
+    } catch (_) {
+      // Ignore malformed or unavailable launch links.
+    }
+  }
+
+  Future<void> _sendPrivatePinResetLink() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final email = user?.email?.trim();
+    if (user == null || email == null || email.isEmpty ||
+        !user.providerData.any((provider) => provider.providerId == 'password')) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sign in with your registered email and password first.')),
+        );
+      }
+      return;
+    }
+
+    try {
+      final settings = ActionCodeSettings(
+        url: 'https://videohub-pro-b01ae.firebaseapp.com',
+        handleCodeInApp: true,
+        androidPackageName: 'com.example.videohub_pro',
+        androidInstallApp: true,
+        androidMinimumVersion: '1',
+        linkDomain: 'videohub-pro-b01ae.firebaseapp.com',
+      );
+      await FirebaseAuth.instance.sendSignInLinkToEmail(
+        email: email,
+        actionCodeSettings: settings,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('private_pin_reset_email', email);
+      await prefs.setString('private_pin_reset_uid', user.uid);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('A secure reset link was sent to $email. Open it on this device.')),
+        );
+      }
+    } on FirebaseAuthException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Could not send the verification link.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not send the verification link. Please try again.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handlePrivatePinResetLink(Uri uri) async {
+    if (_handlingPrivateResetLink) return;
+    final emailLink = uri.toString();
+    final auth = FirebaseAuth.instance;
+    if (!auth.isSignInWithEmailLink(emailLink)) return;
+    _handlingPrivateResetLink = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final email = prefs.getString('private_pin_reset_email');
+      final expectedUid = prefs.getString('private_pin_reset_uid');
+      final currentUser = auth.currentUser;
+      if (email == null || expectedUid == null ||
+          currentUser == null || currentUser.uid != expectedUid) {
+        throw StateError('Open this link on the same device while signed in to the original account.');
+      }
+
+      final credential = EmailAuthProvider.credentialWithLink(
+        email: email,
+        emailLink: emailLink,
+      );
+      final result = await currentUser.reauthenticateWithCredential(credential);
+      if (result.user?.uid != expectedUid ||
+          auth.currentUser?.uid != expectedUid) {
+        throw StateError('The account could not be verified for this PIN reset.');
+      }
+
+      await prefs.remove('private_pin_reset_email');
+      await prefs.remove('private_pin_reset_uid');
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).maybePop();
+      await _showPrivatePinDialog(setup: true, isReset: true);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('PIN reset verification failed: $error')),
+        );
+      }
+    } finally {
+      _handlingPrivateResetLink = false;
+    }
+  }
+
+  Future<void> _showPrivatePinDialog({required bool setup, bool isReset = false}) async {
     final pinController = TextEditingController();
     final confirmController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -2588,7 +2698,7 @@ class _DownloadsTabState extends State<DownloadsTab>
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, refreshDialog) => AlertDialog(
-          title: Text(setup ? 'Create Private PIN' : 'Unlock Private Space'),
+          title: Text(isReset ? 'Set New Private PIN' : (setup ? 'Create Private PIN' : 'Unlock Private Space')),
           content: Form(
             key: formKey,
             child: Column(
@@ -2619,6 +2729,11 @@ class _DownloadsTabState extends State<DownloadsTab>
                     validator: (value) => value != pinController.text
                         ? 'PINs do not match'
                         : null,
+                  ),
+                if (!setup)
+                  TextButton(
+                    onPressed: saving ? null : _sendPrivatePinResetLink,
+                    child: const Text('Forgot PIN? Email me a secure link'),
                   ),
               ],
             ),
@@ -2663,7 +2778,7 @@ class _DownloadsTabState extends State<DownloadsTab>
                         );
                       }
                     },
-              child: Text(setup ? 'Save PIN' : 'Unlock'),
+              child: Text(isReset ? 'Save New PIN' : (setup ? 'Save PIN' : 'Unlock')),
             ),
           ],
         ),
@@ -2678,6 +2793,7 @@ class _DownloadsTabState extends State<DownloadsTab>
     super.initState();
     _loadPrivatePinState();
     _loadPrivateFiles();
+    _initPrivateResetLinks();
     tabController = TabController(length: 4, vsync: this);
     elapsedRefreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && widget.items.any((item) =>
@@ -2690,6 +2806,7 @@ class _DownloadsTabState extends State<DownloadsTab>
   @override
   void dispose() {
     elapsedRefreshTimer?.cancel();
+    _privateResetLinkSubscription?.cancel();
     tabController.dispose();
     super.dispose();
   }
