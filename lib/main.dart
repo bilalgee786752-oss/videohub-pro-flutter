@@ -839,9 +839,13 @@ Future<void> _setAutoPlayEnabled(bool value) async {
         sizeLabel = mb >= 1 ? '${mb.toStringAsFixed(2)} MB' : '${(length / 1024).toStringAsFixed(1)} KB';
       }
       final result = 'Estimated file size: $sizeLabel\nMedia type: $contentType\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\nQuality: Original source quality (no selectable variants reported).';
-      if (mounted) setState(() => sourceInfo = result);
+      if (mounted && urlController.text.trim() == rawUrl) {
+        setState(() => sourceInfo = result);
+      }
     } catch (_) {
-      if (mounted) setState(() => sourceInfo = 'Source information unavailable. The server may not support HEAD requests. File size and quality options cannot be confirmed before download.');
+      if (mounted && urlController.text.trim() == rawUrl) {
+        setState(() => sourceInfo = 'Source information unavailable. The server may not support HEAD requests. File size and quality options cannot be confirmed before download.');
+      }
     } finally {
       if (mounted) setState(() => isCheckingSource = false);
     }
