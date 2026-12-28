@@ -215,6 +215,7 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   String sourceInfo = 'Source information not checked yet.';
   String sourceCheckedUrl = '';
   bool sourceIsWebPage = false;
+  bool sourceIsUnavailable = false;
   bool isCheckingSource = false;
   final Map<DownloadItem, CancelToken> cancelTokens = {};
 
@@ -831,6 +832,8 @@ Future<void> _setAutoPlayEnabled(bool value) async {
           validateStatus: (status) => status != null && status < 500,
         ),
       );
+      final statusCode = response.statusCode ?? 0;
+      final isUnavailable = statusCode < 200 || statusCode >= 400;
       final contentType = response.headers.value(Headers.contentTypeHeader) ?? 'Unavailable';
       final isWebPage = contentType.toLowerCase().contains('text/html') ||
           contentType.toLowerCase().contains('application/xhtml+xml');
@@ -842,14 +845,17 @@ Future<void> _setAutoPlayEnabled(bool value) async {
         final mb = length / (1024 * 1024);
         sizeLabel = mb >= 1 ? '${mb.toStringAsFixed(2)} MB' : '${(length / 1024).toStringAsFixed(1)} KB';
       }
-      final result = isWebPage
-          ? 'This link appears to be a web page, not a direct media file. Use an authorized direct media URL.'
-          : 'Estimated file size: $sizeLabel\nMedia type: $contentType\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\nQuality: Original source quality (no selectable variants reported).';
+      final result = isUnavailable
+          ? 'Source check failed (HTTP $statusCode). Check the URL or access permission before queueing.'
+          : isWebPage
+              ? 'This link appears to be a web page, not a direct media file. Use an authorized direct media URL.'
+              : 'Estimated file size: $sizeLabel\nMedia type: $contentType\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\nQuality: Original source quality (no selectable variants reported).';
       if (mounted && urlController.text.trim() == rawUrl) {
         setState(() {
           sourceInfo = result;
           sourceCheckedUrl = rawUrl;
           sourceIsWebPage = isWebPage;
+          sourceIsUnavailable = isUnavailable;
         });
       }
     } catch (_) {
@@ -858,6 +864,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
           sourceInfo = 'Source information unavailable. The server may not support HEAD requests. File size and quality options cannot be confirmed before download.';
           sourceCheckedUrl = rawUrl;
           sourceIsWebPage = false;
+          sourceIsUnavailable = false;
         });
       }
     } finally {
@@ -883,6 +890,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
                     sourceInfo = 'Source information not checked yet.';
                     sourceCheckedUrl = '';
                     sourceIsWebPage = false;
+                    sourceIsUnavailable = false;
                   });
                 },
                 decoration: const InputDecoration(
@@ -933,7 +941,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: isCheckingSource || sourceIsWebPage ||
+            onPressed: isCheckingSource || sourceIsWebPage || sourceIsUnavailable ||
                     sourceCheckedUrl != urlController.text.trim()
                 ? null
                 : () {
