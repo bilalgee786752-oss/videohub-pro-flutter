@@ -410,6 +410,33 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Set Android plugin compile SDK to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          roots = [
+              Path.home() / ".pub-cache/hosted/pub.dev",
+              Path.home() / ".pub-cache/hosted/pub.dartlang.org",
+          ]
+          changed = 0
+          for root in roots:
+              if not root.exists():
+                  continue
+              for gradle in list(root.glob("*/android/build.gradle")) + list(root.glob("*/android/build.gradle.kts")):
+                  content = gradle.read_text()
+                  updated, count = re.subn(
+                      r'compileSdk(?:Version)?\s*(?:=\s*)?flutter\.compileSdkVersion',
+                      'compileSdk = 36' if gradle.suffix == '.kts' else 'compileSdkVersion 36',
+                      content
+                  )
+                  if count:
+                      gradle.write_text(updated)
+                      changed += 1
+          print(f"Updated {changed} Android plugin Gradle files to compile SDK 36.")
+          PY
+
       - name: Build APK
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
