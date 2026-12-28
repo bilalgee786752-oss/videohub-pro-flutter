@@ -213,6 +213,7 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   final List<DownloadItem> items = [];
   final Dio dio = Dio();
   String sourceInfo = 'Source information not checked yet.';
+  String sourceCheckedUrl = '';
   bool isCheckingSource = false;
   final Map<DownloadItem, CancelToken> cancelTokens = {};
 
@@ -840,11 +841,17 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       }
       final result = 'Estimated file size: $sizeLabel\nMedia type: $contentType\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\nQuality: Original source quality (no selectable variants reported).';
       if (mounted && urlController.text.trim() == rawUrl) {
-        setState(() => sourceInfo = result);
+        setState(() {
+          sourceInfo = result;
+          sourceCheckedUrl = rawUrl;
+        });
       }
     } catch (_) {
       if (mounted && urlController.text.trim() == rawUrl) {
-        setState(() => sourceInfo = 'Source information unavailable. The server may not support HEAD requests. File size and quality options cannot be confirmed before download.');
+        setState(() {
+          sourceInfo = 'Source information unavailable. The server may not support HEAD requests. File size and quality options cannot be confirmed before download.';
+          sourceCheckedUrl = rawUrl;
+        });
       }
     } finally {
       if (mounted) setState(() => isCheckingSource = false);
@@ -865,9 +872,10 @@ Future<void> _setAutoPlayEnabled(bool value) async {
                 controller: urlController,
                 keyboardType: TextInputType.url,
                 onChanged: (_) {
-                  if (sourceInfo != 'Source information not checked yet.') {
-                    setState(() => sourceInfo = 'Source information not checked yet.');
-                  }
+                  setState(() {
+                    sourceInfo = 'Source information not checked yet.';
+                    sourceCheckedUrl = '';
+                  });
                 },
                 decoration: const InputDecoration(
                   labelText: 'Direct media URL',
@@ -917,10 +925,13 @@ Future<void> _setAutoPlayEnabled(bool value) async {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _addDownload();
-            },
+            onPressed: isCheckingSource ||
+                    sourceCheckedUrl != urlController.text.trim()
+                ? null
+                : () {
+                    Navigator.pop(dialogContext);
+                    _addDownload();
+                  },
             child: const Text('Add to queue'),
           ),
         ],
