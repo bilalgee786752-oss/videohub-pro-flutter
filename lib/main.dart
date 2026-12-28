@@ -2737,10 +2737,28 @@ class _DownloadsTabState extends State<DownloadsTab>
     );
   }
 
+  String mediaSearch = '';
+  String mediaSort = 'Newest';
+
   Widget _buildMediaList({required bool audio}) {
     final media = widget.items.where((item) =>
         item.status == 'Completed' &&
         (audio ? item.kind == 'Audio' : item.kind != 'Audio')).toList();
+    final query = mediaSearch.trim().toLowerCase();
+    final filteredMedia = media.where((item) =>
+        query.isEmpty ||
+        item.name.toLowerCase().contains(query) ||
+        item.kind.toLowerCase().contains(query)).toList();
+
+    if (mediaSort == 'Newest') {
+      filteredMedia.setAll(0, filteredMedia.reversed.toList());
+    } else if (mediaSort == 'Name A-Z') {
+      filteredMedia.sort((a, b) =>
+          a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    } else if (mediaSort == 'Name Z-A') {
+      filteredMedia.sort((a, b) =>
+          b.name.toLowerCase().compareTo(a.name.toLowerCase()));
+    }
 
     if (media.isEmpty) {
       return _emptyState(
@@ -2752,38 +2770,111 @@ class _DownloadsTabState extends State<DownloadsTab>
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: media.length,
-      itemBuilder: (context, index) {
-        final item = media[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            leading: Icon(
-              audio ? Icons.music_note : Icons.play_circle_outline,
-              size: 30,
-            ),
-            title: Text(
-              item.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: const Text('Downloaded'),
-            onTap: () => widget.onOpen(item),
-            trailing: PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'open') widget.onOpen(item);
-                if (value == 'delete') widget.onDelete(item);
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'open', child: Text('Open file')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
-              ],
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+          child: TextField(
+            onChanged: (value) => setState(() => mediaSearch = value),
+            decoration: InputDecoration(
+              hintText: audio ? 'Search music' : 'Search videos',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: mediaSearch.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () => setState(() => mediaSearch = ''),
+                      icon: const Icon(Icons.clear),
+                    ),
+              border: const OutlineInputBorder(),
+              isDense: true,
             ),
           ),
-        );
-      },
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${filteredMedia.length} of ${media.length} files',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ),
+              const Text('Sort:'),
+              const SizedBox(width: 8),
+              DropdownButton<String>(
+                value: mediaSort,
+                isDense: true,
+                items: const [
+                  DropdownMenuItem(value: 'Newest', child: Text('Newest')),
+                  DropdownMenuItem(value: 'Oldest', child: Text('Oldest')),
+                  DropdownMenuItem(value: 'Name A-Z', child: Text('Name A-Z')),
+                  DropdownMenuItem(value: 'Name Z-A', child: Text('Name Z-A')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => mediaSort = value);
+                },
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: filteredMedia.isEmpty
+              ? _emptyState(
+                  Icons.search_off,
+                  'No matching files',
+                  'Try another search or clear the search field.',
+                  action: TextButton(
+                    onPressed: () => setState(() => mediaSearch = ''),
+                    child: const Text('Clear search'),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: filteredMedia.length,
+                  itemBuilder: (context, index) {
+                    final item = filteredMedia[index];
+                    final file = File(item.path);
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: Icon(
+                          audio ? Icons.music_note : Icons.play_circle_outline,
+                          size: 30,
+                        ),
+                        title: Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: FutureBuilder<int?>(
+                          future: file.exists().then(
+                              (exists) => exists ? file.length() : null),
+                          builder: (context, snapshot) {
+                            final size = snapshot.data;
+                            return Text(size == null
+                                ? 'Downloaded • Size unavailable'
+                                : 'Downloaded • ${_formatDownloadBytes(size)}');
+                          },
+                        ),
+                        onTap: () => widget.onOpen(item),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (value) {
+                            if (value == 'open') widget.onOpen(item);
+                            if (value == 'delete') _confirmDelete(item);
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'open', child: Text('Open file')),
+                            PopupMenuItem(value: 'delete', child: Text('Delete')),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 
