@@ -17,6 +17,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:cryptography/cryptography.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
@@ -2310,7 +2312,243 @@ class _DownloadsTabState extends State<DownloadsTab>
   static const FlutterSecureStorage _privatePinStorage = FlutterSecureStorage();
   bool privatePinLoading = true;
   bool privatePinConfigured = false;
+
   bool privateUnlocked = false;
+  String privateSelectedCategory = 'Videos';
+  List<Map<String, dynamic>> privateFiles = [];
+  static const Map<String, List<String>> _privateExtensions = {
+    'Videos': ['mp4', 'mkv', 'avi', 'mov', 'webm', '3gp', 'm4v'],
+    'Audio': ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac', 'opus', 'wma'],
+    'Photos': ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic'],
+    'Applications': ['apk'],
+  };
+  static final AesGcm _privateCipher = AesGcm.with256bits();
+
+  Future<void> _loadPrivateFiles() async {
+    try {
+      final raw = await _privatePinStorage.read(key: 'private_space_items');
+      final decoded = raw == null ? <dynamic>[] : jsonDecode(raw) as List<dynamic>;
+      if (!mounted) return;
+      setState(() {
+        privateFiles = decoded
+            .whereType<Map>()
+            .map((entry) => Map<String, dynamic>.from(entry))
+            .toList();
+      });
+    } catch (_) {
+      if (mounted) setState(() => privateFiles = []);
+    }
+  }
+
+  Future<void> _savePrivateFiles() async {
+    await _privatePinStorage.write(
+      key: 'private_space_items',
+      value: jsonEncode(privateFiles),
+    );
+  }
+
+  Future<List<int>> _privateEncryptionKey() async {
+    final saved = await _privatePinStorage.read(key: 'private_space_key');
+    if (saved != null) return base64Decode(saved);
+    final key = await _privateCipher.newSecretKey();
+    final bytes = await key.extractBytes();
+    await _privatePinStorage.write(
+      key: 'private_space_key',
+      value: base64Encode(bytes),
+    );
+    return bytes;
+  }
+
+  Future<void> _encryptPrivateFile(File source, String destination) async {
+    final keyBytes = await _privateEncryptionKey();
+    final input = await source.open(mode: FileMode.read);
+    final output = await File(destination).open(mode: FileMode.write);
+    try {
+      while (true) {
+        final chunk = await input.read(1024 * 1024);
+        if (chunk.isEmpty) break;
+        final nonce = await _privateCipher.newNonce();
+        final box = await _privateCipher.encrypt(
+          chunk,
+          secretKey: SecretKey(keyBytes),
+          nonce: nonce,
+        );
+        final header = ByteData(4)..setUint32(0, box.cipherText.length, Endian.big);
+        await output.writeFrom(header.buffer.asUint8List());
+        await output.writeFrom(box.nonce);
+        await output.writeFrom(box.cipherText);
+        await output.writeFrom(box.mac.bytes);
+      }
+    } finally {
+      await input.close();
+      await output.close();
+    }
+  }
+
+  Future<File> _decryptPrivateFile(
+    Map<String, dynamic> item, {
+    required bool preview,
+  }) async {
+    final keyBytes = await _privateEncryptionKey();
+    final source = await File(item['encryptedPath'] as String).open(mode: FileMode.read);
+    final base = preview
+        ? await getTemporaryDirectory()
+        : await getApplicationDocumentsDirectory();
+    final folder = Directory('${base.path}/${preview ? 'private_preview' : 'Private Restored'}');
+    await folder.create(recursive: true);
+    final safeName = _safePrivateName(item['name'] as String);
+    final destination = File('${folder.path}/${DateTime.now().microsecondsSinceEpoch}_$safeName');
+    final output = await destination.open(mode: FileMode.write);
+    try {
+      while (true) {
+        final header = await source.read(4);
+        if (header.isEmpty) break;
+        if (header.length != 4) throw const FormatException('Private file header is damaged.');
+        final length = ByteData.sublistView(header).getUint32(0, Endian.big);
+        if (length > 1024 * 1024) throw const FormatException('Private file block is invalid.');
+        final nonce = await source.read(12);
+        final cipherText = await source.read(length);
+        final mac = await source.read(16);
+        if (nonce.length != 12 || cipherText.length != length || mac.length != 16) {
+          throw const FormatException('Private file data is incomplete.');
+        }
+        final plain = await _privateCipher.decrypt(
+          SecretBox(cipherText, nonce: nonce, mac: Mac(mac)),
+          secretKey: SecretKey(keyBytes),
+        );
+        await output.writeFrom(plain);
+      }
+    } catch (_) {
+      await output.close();
+      await source.close();
+      if (await destination.exists()) await destination.delete();
+      rethrow;
+    }
+    await output.close();
+    await source.close();
+    return destination;
+  }
+
+  String _safePrivateName(String value) =>
+      value.replaceAll(RegExp(r'[\\\\/:*?"<>|]'), '_').trim();
+
+  Future<void> _importPrivateFiles() async {
+    final extensions = _privateExtensions[privateSelectedCategory]!;
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: extensions,
+        allowMultiple: true,
+        withData: false,
+      );
+      if (picked == null) return;
+      var added = 0;
+      final folder = Directory('${(await getApplicationSupportDirectory()).path}/private_vault');
+      await folder.create(recursive: true);
+      for (final selected in picked.files) {
+        final sourcePath = selected.path;
+        if (sourcePath == null) continue;
+        final extension = selected.extension?.toLowerCase() ?? '';
+        if (!extensions.contains(extension)) continue;
+        final id = DateTime.now().microsecondsSinceEpoch.toString() + '_$added';
+        final encryptedPath = '${folder.path}/$id.vhp';
+        await _encryptPrivateFile(File(sourcePath), encryptedPath);
+        privateFiles.insert(0, {
+          'id': id,
+          'name': selected.name,
+          'category': privateSelectedCategory,
+          'encryptedPath': encryptedPath,
+          'size': selected.size,
+        });
+        added++;
+      }
+      await _savePrivateFiles();
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$added file(s) encrypted and added to Private Space.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Import failed: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openPrivateFile(Map<String, dynamic> item) async {
+    try {
+      final restored = await _decryptPrivateFile(item, preview: true);
+      await OpenFilex.open(restored.path);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open private file: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _restorePrivateFile(Map<String, dynamic> item) async {
+    try {
+      final restored = await _decryptPrivateFile(item, preview: false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Restored copy saved: ${restored.path}')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Restore failed: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deletePrivateFile(Map<String, dynamic> item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete private file?'),
+        content: Text('Permanently delete "${item['name']}" from Private Space?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final file = File(item['encryptedPath'] as String);
+      if (await file.exists()) await file.delete();
+      privateFiles.removeWhere((entry) => entry['id'] == item['id']);
+      await _savePrivateFiles();
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Delete failed: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _clearPrivatePreviewCache() async {
+    try {
+      final temp = await getTemporaryDirectory();
+      final preview = Directory('${temp.path}/private_preview');
+      if (await preview.exists()) await preview.delete(recursive: true);
+    } catch (_) {}
+  }
 
   Future<void> _loadPrivatePinState() async {
     final pin = await _privatePinStorage.read(key: 'private_space_pin');
@@ -2420,6 +2658,7 @@ class _DownloadsTabState extends State<DownloadsTab>
   void initState() {
     super.initState();
     _loadPrivatePinState();
+    _loadPrivateFiles();
     tabController = TabController(length: 4, vsync: this);
     elapsedRefreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && widget.items.any((item) =>
@@ -3007,15 +3246,12 @@ class _DownloadsTabState extends State<DownloadsTab>
               ),
               const SizedBox(height: 8),
               const Text(
-                'Create a 6-digit PIN or enter your PIN to open this space. '
-                'File encryption and file moving are not available yet.',
+                'Your private files are encrypted on this device. Create or enter your 6-digit PIN to continue.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: () => _showPrivatePinDialog(
-                  setup: !privatePinConfigured,
-                ),
+                onPressed: () => _showPrivatePinDialog(setup: !privatePinConfigured),
                 icon: const Icon(Icons.lock_open),
                 label: Text(privatePinConfigured ? 'Unlock' : 'Create PIN'),
               ),
@@ -3024,25 +3260,97 @@ class _DownloadsTabState extends State<DownloadsTab>
         ),
       );
     }
+
+    final visibleFiles = privateFiles
+        .where((item) => item['category'] == privateSelectedCategory)
+        .toList();
+
     return Column(
       children: [
         ListTile(
           leading: const Icon(Icons.lock_open),
           title: const Text('Private Space'),
-          subtitle: const Text('PIN protected • File storage setup pending'),
+          subtitle: const Text('AES-GCM encrypted • Stored on this device'),
           trailing: TextButton.icon(
-            onPressed: () => setState(() => privateUnlocked = false),
+            onPressed: () async {
+              await _clearPrivatePreviewCache();
+              if (mounted) setState(() => privateUnlocked = false);
+            },
             icon: const Icon(Icons.lock),
             label: const Text('Lock'),
           ),
         ),
-        const Expanded(
-          child: Center(
-            child: Text(
-              'Private file storage is not ready yet. No files have been moved.',
-              textAlign: TextAlign.center,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final category in _privateExtensions.keys)
+                ChoiceChip(
+                  avatar: Icon(switch (category) {
+                    'Videos' => Icons.video_library_outlined,
+                    'Audio' => Icons.audio_file_outlined,
+                    'Photos' => Icons.photo_outlined,
+                    _ => Icons.android,
+                  }),
+                  label: Text(category),
+                  selected: privateSelectedCategory == category,
+                  onSelected: (_) => setState(() => privateSelectedCategory = category),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _importPrivateFiles,
+              icon: const Icon(Icons.add),
+              label: Text('Import ${privateSelectedCategory}'),
             ),
           ),
+        ),
+        Expanded(
+          child: visibleFiles.isEmpty
+              ? Center(
+                  child: Text('No ${privateSelectedCategory.toLowerCase()} files yet.\nOnly matching file types can be imported.',
+                    textAlign: TextAlign.center),
+                )
+              : ListView.builder(
+                  itemCount: visibleFiles.length,
+                  itemBuilder: (context, index) {
+                    final item = visibleFiles[index];
+                    final size = (item['size'] as num?)?.toInt() ?? 0;
+                    return Card(
+                      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      child: ListTile(
+                        leading: Icon(switch (privateSelectedCategory) {
+                          'Videos' => Icons.movie_outlined,
+                          'Audio' => Icons.music_note,
+                          'Photos' => Icons.image_outlined,
+                          _ => Icons.android,
+                        }),
+                        title: Text(item['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text('${_formatDownloadBytes(size)} • Encrypted'),
+                        onTap: () => _openPrivateFile(item),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (value) {
+                            if (value == 'open') _openPrivateFile(item);
+                            if (value == 'restore') _restorePrivateFile(item);
+                            if (value == 'delete') _deletePrivateFile(item);
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'open', child: Text('Open / Preview')),
+                            PopupMenuItem(value: 'restore', child: Text('Restore a copy')),
+                            PopupMenuItem(value: 'delete', child: Text('Delete permanently')),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );
