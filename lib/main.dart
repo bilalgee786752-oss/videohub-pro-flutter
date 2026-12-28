@@ -831,7 +831,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
         final mb = length / (1024 * 1024);
         sizeLabel = mb >= 1 ? '${mb.toStringAsFixed(2)} MB' : '${(length / 1024).toStringAsFixed(1)} KB';
       }
-      final result = 'Estimated file size: $sizeLabel\\nMedia type: $contentType\\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\\nQuality: Original source quality (no selectable variants reported).';
+      final result = 'Estimated file size: $sizeLabel\nMedia type: $contentType\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\nQuality: Original source quality (no selectable variants reported).';
       if (mounted) setState(() => sourceInfo = result);
     } catch (_) {
       if (mounted) setState(() => sourceInfo = 'Source information unavailable. The server may not support HEAD requests. File size and quality options cannot be confirmed before download.');
@@ -851,6 +851,11 @@ Future<void> _setAutoPlayEnabled(bool value) async {
               TextField(
                 controller: urlController,
                 keyboardType: TextInputType.url,
+                onChanged: (_) {
+                  if (sourceInfo != 'Source information not checked yet.') {
+                    setState(() => sourceInfo = 'Source information not checked yet.');
+                  }
+                },
                 decoration: const InputDecoration(
                   labelText: 'Direct media URL',
                   hintText: 'https://example.com/video.mp4',
