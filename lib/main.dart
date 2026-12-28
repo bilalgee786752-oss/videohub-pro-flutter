@@ -565,6 +565,17 @@ Future<void> _setAutoPlayEnabled(bool value) async {
         ),
       );
 
+      final responseContentType =
+          (response.headers.value(Headers.contentTypeHeader) ?? '').toLowerCase();
+      final responseIsWebPage = responseContentType.contains('text/html') ||
+          responseContentType.contains('application/xhtml+xml');
+      if (responseIsWebPage) {
+        await response.data?.stream.drain<void>();
+        throw Exception(
+          'The server returned a web page instead of a media file. Download cancelled.',
+        );
+      }
+
       final supportsResume = response.statusCode == 206;
       if (offset > 0 && !supportsResume) {
         offset = 0;
