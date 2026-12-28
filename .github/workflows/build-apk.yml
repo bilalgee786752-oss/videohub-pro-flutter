@@ -24,6 +24,32 @@ jobs:
       - name: Generate Android files
         run: flutter create --platforms=android .
 
+      - name: Set Android compile SDK to 36
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("android/app/build.gradle.kts")
+          content = path.read_text()
+          updated, count = re.subn(
+              r'compileSdk\s*=\s*flutter\.compileSdkVersion',
+              'compileSdk = 36',
+              content,
+              count=1
+          )
+          if count == 0:
+              updated, count = re.subn(
+                  r'compileSdkVersion\s+flutter\.compileSdkVersion',
+                  'compileSdkVersion 36',
+                  content,
+                  count=1
+              )
+          if count == 0:
+              raise RuntimeError("Could not locate Flutter compileSdk setting")
+          path.write_text(updated)
+          print("Android compile SDK set to 36.")
+          PY
+
       - name: Add public Downloads MediaStore bridge
         run: |
           python3 - <<'PY'
