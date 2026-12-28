@@ -212,6 +212,7 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   final nameController = TextEditingController();
   final List<DownloadItem> items = [];
   final Dio dio = Dio();
+  String sourceInfo = 'Source information not checked yet.';
   final Map<DownloadItem, CancelToken> cancelTokens = {};
 
   int activeDownloads = 0;
@@ -804,6 +805,39 @@ Future<void> _setAutoPlayEnabled(bool value) async {
     );
   }
 
+  Future<void> _inspectMediaSource() async {
+    final rawUrl = urlController.text.trim();
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || !{'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty) {
+      _message('Enter a valid direct media URL first.');
+      return;
+    }
+    if (mounted) setState(() => sourceInfo = 'Checking source information...');
+    try {
+      final response = await dio.head<dynamic>(
+        rawUrl,
+        options: Options(
+          followRedirects: true,
+          receiveTimeout: const Duration(seconds: 8),
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final rawLength = response.headers.value(Headers.contentLengthHeader);
+      final length = int.tryParse(rawLength ?? '');
+      final contentType = response.headers.value(Headers.contentTypeHeader) ?? 'Unavailable';
+      final acceptsRanges = (response.headers.value('accept-ranges') ?? '').toLowerCase() == 'bytes';
+      String sizeLabel = 'Unavailable';
+      if (length != null && length >= 0) {
+        final mb = length / (1024 * 1024);
+        sizeLabel = mb >= 1 ? '${mb.toStringAsFixed(2)} MB' : '${(length / 1024).toStringAsFixed(1)} KB';
+      }
+      final result = 'Estimated file size: $sizeLabel\\nMedia type: $contentType\\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\\nQuality: Original source quality (no selectable variants reported).';
+      if (mounted) setState(() => sourceInfo = result);
+    } catch (_) {
+      if (mounted) setState(() => sourceInfo = 'Source information unavailable. The server may not support HEAD requests. File size and quality options cannot be confirmed before download.');
+    }
+  }
+
   Future<void> _showAddDialog() async {
     await showDialog<void>(
       context: context,
@@ -830,6 +864,19 @@ Future<void> _setAutoPlayEnabled(bool value) async {
                   labelText: 'File name (optional)',
                   border: OutlineInputBorder(),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _inspectMediaSource,
+                  icon: const Icon(Icons.info_outline),
+                  label: const Text('Check source information'),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(sourceInfo, style: const TextStyle(fontSize: 12)),
               ),
               const SizedBox(height: 8),
               const Text(
