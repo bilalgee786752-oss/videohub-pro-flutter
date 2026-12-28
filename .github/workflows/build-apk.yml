@@ -401,6 +401,27 @@ jobs:
               1
           )
 
+          activity_match = re.search(
+              r'<activity\\b(?=[^>]*android:name="\\.MainActivity")[^>]*>',
+              content
+          )
+          if not activity_match:
+              raise RuntimeError("MainActivity declaration not found in AndroidManifest.xml")
+          app_link_filter = """
+                  <intent-filter android:autoVerify="true">
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data
+                          android:scheme="https"
+                          android:host="videohub-pro-b01ae.firebaseapp.com"
+                          android:pathPrefix="/__/auth/links" />
+                  </intent-filter>
+          """
+          if "videohub-pro-b01ae.firebaseapp.com" not in content:
+              insert_at = activity_match.end()
+              content = content[:insert_at] + app_link_filter + content[insert_at:]
+
           path.write_text(content)
           PY
 
