@@ -2196,15 +2196,23 @@ class DownloadsTab extends StatefulWidget {
 class _DownloadsTabState extends State<DownloadsTab>
     with SingleTickerProviderStateMixin {
   late final TabController tabController;
+  Timer? elapsedRefreshTimer;
 
   @override
   void initState() {
     super.initState();
     tabController = TabController(length: 4, vsync: this);
+    elapsedRefreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && widget.items.any((item) =>
+          item.status == 'Downloading' && item.startedAt != null)) {
+        setState(() {});
+      }
+    });
   }
 
   @override
   void dispose() {
+    elapsedRefreshTimer?.cancel();
     tabController.dispose();
     super.dispose();
   }
@@ -2457,6 +2465,8 @@ class _DownloadsTabState extends State<DownloadsTab>
                           Text('Downloaded: ${_formatDownloadBytes(item.downloadedBytes)} / ${item.totalBytes > 0 ? _formatDownloadBytes(item.totalBytes) : 'Size unavailable'}'),
                           if (item.status == 'Downloading')
                             Text('Speed: ${item.speedBytesPerSecond > 0 ? '${_formatDownloadBytes(item.speedBytesPerSecond.round())}/s' : 'Calculating…'}'),
+                          if (item.startedAt != null)
+                            Text('Elapsed: ${_formatDuration(DateTime.now().difference(item.startedAt!).inSeconds)}'),
                           if (item.status == 'Downloading' && item.totalBytes > item.downloadedBytes && item.speedBytesPerSecond > 0)
                             Text('Remaining: ${_formatDuration(((item.totalBytes - item.downloadedBytes) / item.speedBytesPerSecond).ceil())}'),
                         ],
