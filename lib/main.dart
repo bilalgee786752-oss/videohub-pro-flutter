@@ -213,6 +213,7 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   final List<DownloadItem> items = [];
   final Dio dio = Dio();
   String sourceInfo = 'Source information not checked yet.';
+  bool isCheckingSource = false;
   final Map<DownloadItem, CancelToken> cancelTokens = {};
 
   int activeDownloads = 0;
@@ -812,7 +813,13 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       _message('Enter a valid direct media URL first.');
       return;
     }
-    if (mounted) setState(() => sourceInfo = 'Checking source information...');
+    if (isCheckingSource) return;
+    if (mounted) {
+      setState(() {
+        isCheckingSource = true;
+        sourceInfo = 'Checking source information...';
+      });
+    }
     try {
       final response = await dio.head<dynamic>(
         rawUrl,
@@ -835,6 +842,8 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       if (mounted) setState(() => sourceInfo = result);
     } catch (_) {
       if (mounted) setState(() => sourceInfo = 'Source information unavailable. The server may not support HEAD requests. File size and quality options cannot be confirmed before download.');
+    } finally {
+      if (mounted) setState(() => isCheckingSource = false);
     }
   }
 
@@ -874,9 +883,15 @@ Future<void> _setAutoPlayEnabled(bool value) async {
               Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(
-                  onPressed: _inspectMediaSource,
-                  icon: const Icon(Icons.info_outline),
-                  label: const Text('Check source information'),
+                  onPressed: isCheckingSource ? null : _inspectMediaSource,
+                  icon: isCheckingSource
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.info_outline),
+                  label: Text(isCheckingSource ? 'Checking source...' : 'Check source information'),
                 ),
               ),
               Align(
