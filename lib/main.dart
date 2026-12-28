@@ -16,6 +16,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
@@ -2306,6 +2307,2495 @@ class _DownloadsTabState extends State<DownloadsTab>
     with SingleTickerProviderStateMixin {
   late final TabController tabController;
   Timer? elapsedRefreshTimer;
+  static const FlutterSecureStorage _privatePinStorage =
+      FlutterSecureStorage();
+  bool privatePinLoading = true;
+  bool privatePinConfigured = false;
+  bool privateUnlocked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrivatePinState();
+    tabController = TabController(length: 4, vsync: this);
+    elapsedRefreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && widget.items.any((item) =>
+          item.status == 'Downloading' && item.startedAt != null)) {
+        setState(() {});
+      }
+    });
+  }
+
+  Future<void> _loadPrivatePinState() async {
+    final pin = await _privatePinStorage.read(key: 'private_space_pin');
+    if (!mounted) return;
+    setState(() {
+      privatePinConfigured = pin != null && pin.isNotEmpty;
+      privatePinLoading = false;
+    });
+  }
+
+  Future<void> _showPrivatePinDialog({required bool setup}) async {
+    final pinController = TextEditingController();
+    final confirmController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var saving = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
+          title: Text(setup ? 'Create Private PIN' : 'Unlock Private Space'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: pinController,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    labelText: '6-digit PIN',
+                    prefixIcon: Icon(Icons.lock_outline),
+                  ),
+                  validator: (value) {
+                    if (value == null || !RegExp(r'^\\d{6}
+  @override
+  void initState() {
+    super.initState();
+    tabController = TabController(length: 4, vsync: this);
+    elapsedRefreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && widget.items.any((item) =>
+          item.status == 'Downloading' && item.startedAt != null)) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    elapsedRefreshTimer?.cancel();
+    tabController.dispose();
+    super.dispose();
+  }
+
+  Widget _emptyState(IconData icon, String title, String message,
+      {Widget? action}) {
+    return EmptyTab(
+      icon: icon,
+      title: title,
+      message: message,
+      action: action,
+    );
+  }
+
+  String downloadSearch = '';
+  String downloadStatusFilter = 'All';
+  String downloadSort = 'Newest';
+
+  Future<void> _confirmDelete(DownloadItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete download?'),
+        content: Text(
+          'Delete "${item.name}" from this device? This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) widget.onDelete(item);
+  }
+
+  Widget _buildDownloads() {
+    if (widget.items.isEmpty) {
+      return _emptyState(
+        Icons.download_outlined,
+        'No downloads yet',
+        'Add an authorized direct media URL to start a download.',
+        action: FilledButton.icon(
+          onPressed: widget.onAdd,
+          icon: const Icon(Icons.add),
+          label: const Text('Add download'),
+        ),
+      );
+    }
+
+    final query = downloadSearch.trim().toLowerCase();
+    final filteredItems = widget.items.where((item) {
+      final matchesQuery = query.isEmpty ||
+          item.name.toLowerCase().contains(query) ||
+          item.kind.toLowerCase().contains(query) ||
+          item.status.toLowerCase().contains(query);
+      final matchesStatus = downloadStatusFilter == 'All' ||
+          item.status == downloadStatusFilter;
+      return matchesQuery && matchesStatus;
+    }).toList();
+
+    if (downloadSort == 'Newest') {
+      filteredItems.setAll(0, filteredItems.reversed.toList());
+    } else if (downloadSort == 'Name A-Z') {
+      filteredItems.sort((a, b) =>
+          a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    } else if (downloadSort == 'Name Z-A') {
+      filteredItems.sort((a, b) =>
+          b.name.toLowerCase().compareTo(a.name.toLowerCase()));
+    }
+
+    final statuses = ['All', 'Downloading', 'Queued', 'Paused', 'Failed', 'Cancelled', 'Completed'];
+    if (filteredItems.isEmpty) {
+      return _emptyState(
+        Icons.search_off,
+        'No matching downloads',
+        'Try a different search or status filter.',
+        action: OutlinedButton.icon(
+          onPressed: () => setState(() {
+            downloadSearch = '';
+            downloadStatusFilter = 'All';
+          }),
+          icon: const Icon(Icons.clear),
+          label: const Text('Clear search and filters'),
+        ),
+      );
+    }
+    final downloadCounts = <String, int>{
+      for (final status in ['Downloading', 'Queued', 'Paused', 'Failed', 'Completed'])
+        status: widget.items.where((item) => item.status == status).length,
+    };
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 42,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: downloadCounts.entries.map((entry) => Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Chip(
+                label: Text('${entry.key}: ${entry.value}'),
+                visualDensity: VisualDensity.compact,
+              ),
+            )).toList(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: TextField(
+            onChanged: (value) => setState(() => downloadSearch = value),
+            decoration: InputDecoration(
+              hintText: 'Search downloads',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: downloadSearch.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () => setState(() => downloadSearch = ''),
+                      icon: const Icon(Icons.clear),
+                    ),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              const Text('Sort:'),
+              const SizedBox(width: 8),
+              DropdownButton<String>(
+                value: downloadSort,
+                isDense: true,
+                items: const [
+                  DropdownMenuItem(value: 'Newest', child: Text('Newest')),
+                  DropdownMenuItem(value: 'Oldest', child: Text('Oldest')),
+                  DropdownMenuItem(value: 'Name A-Z', child: Text('Name A-Z')),
+                  DropdownMenuItem(value: 'Name Z-A', child: Text('Name Z-A')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => downloadSort = value);
+                },
+              ),
+            ],
+          ),
+        ),
+        if (widget.items.any((item) => item.status == 'Downloading' || item.status == 'Queued' || item.status == 'Paused'))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                if (widget.items.any((item) => item.status == 'Downloading' || item.status == 'Queued'))
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: widget.onPauseAll,
+                      icon: const Icon(Icons.pause_circle_outline),
+                      label: const Text('Pause all'),
+                    ),
+                  ),
+                if (widget.items.any((item) => item.status == 'Downloading' || item.status == 'Queued') &&
+                    widget.items.any((item) => item.status == 'Paused'))
+                  const SizedBox(width: 8),
+                if (widget.items.any((item) => item.status == 'Paused'))
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: widget.onResumeAll,
+                      icon: const Icon(Icons.play_circle_outline),
+                      label: const Text('Resume all'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            children: statuses.map((status) {
+              final count = status == 'All'
+                  ? widget.items.length
+                  : widget.items.where((item) => item.status == status).length;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text('$status ($count)'),
+                  selected: downloadStatusFilter == status,
+                  onSelected: (_) => setState(() => downloadStatusFilter = status),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        if (filteredItems.isEmpty)
+          Expanded(
+            child: _emptyState(
+              Icons.search_off,
+              'No matching downloads',
+              'Try another search or status filter.',
+              action: TextButton(
+                onPressed: () => setState(() {
+                  downloadSearch = '';
+                  downloadStatusFilter = 'All';
+                }),
+                child: const Text('Clear filters'),
+              ),
+            ),
+          )
+        else
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: filteredItems.length,
+              itemBuilder: (context, index) {
+                final item = filteredItems[index];
+                final completed = item.status == 'Completed';
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      child: Icon(
+                        item.kind == 'Audio' ? Icons.music_note : Icons.movie,
+                      ),
+                    ),
+                    title: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => _showDownloadDetails(item),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${item.kind} • ${item.status}'),
+                        if (item.status == 'Downloading' || completed) ...[
+                          const SizedBox(height: 7),
+                          LinearProgressIndicator(
+                            value: item.progress > 0 ? item.progress : null,
+                          ),
+                          Text('${(item.progress * 100).toStringAsFixed(0)}%'),
+                          Text('Downloaded: ${_formatDownloadBytes(item.downloadedBytes)} / ${item.totalBytes > 0 ? _formatDownloadBytes(item.totalBytes) : 'Size unavailable'}'),
+                          if (item.status == 'Downloading')
+                            Text('Speed: ${item.speedBytesPerSecond > 0 ? '${_formatDownloadBytes(item.speedBytesPerSecond.round())}/s' : 'Calculating…'}'),
+                          if (item.startedAt != null)
+                            Text('Elapsed: ${_formatDuration(DateTime.now().difference(item.startedAt!).inSeconds)}'),
+                          if (item.status == 'Downloading' && item.totalBytes > item.downloadedBytes && item.speedBytesPerSecond > 0)
+                            Text('Remaining: ${_formatDuration(((item.totalBytes - item.downloadedBytes) / item.speedBytesPerSecond).ceil())}'),
+                        ],
+                        if (item.status == 'Paused')
+                          const Text('Partial file saved. Resume when ready.'),
+                        if (item.error != null)
+                          Text(
+                            item.error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                      ],
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Download details',
+                          onPressed: () => _showDownloadDetails(item),
+                          icon: const Icon(Icons.info_outline),
+                        ),
+                        PopupMenuButton<String>(
+                      onSelected: (value) {
+                        if (value == 'open') widget.onOpen(item);
+                        if (value == 'pause') widget.onPause(item);
+                        if (value == 'resume') widget.onResume(item);
+                        if (value == 'cancel') widget.onCancel(item);
+                        if (value == 'delete') _confirmDelete(item);
+                        if (value == 'move_up') widget.onMoveQueued(item, -1);
+                        if (value == 'move_down') widget.onMoveQueued(item, 1);
+                      },
+                      itemBuilder: (_) => [
+                        if (completed)
+                          const PopupMenuItem(
+                            value: 'open',
+                            child: Text('Open file'),
+                          ),
+                        if (item.status == 'Queued') ...[
+                          const PopupMenuItem(
+                            value: 'move_up',
+                            child: Text('Move up in queue'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'move_down',
+                            child: Text('Move down in queue'),
+                          ),
+                        ],
+                        if (item.status == 'Downloading')
+                          const PopupMenuItem(
+                            value: 'pause',
+                            child: Text('Pause'),
+                          ),
+                        if (item.status == 'Downloading' || item.status == 'Queued')
+                          const PopupMenuItem(
+                            value: 'cancel',
+                            child: Text('Cancel download'),
+                          ),
+                        if (item.status == 'Paused' || item.status == 'Failed' || item.status == 'Cancelled')
+                          const PopupMenuItem(
+                            value: 'resume',
+                            child: Text('Resume / Retry'),
+                          ),
+                        if (item.status != 'Downloading')
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete'),
+                          ),
+                      ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _formatDuration(int seconds) {
+    if (seconds < 60) return '${seconds}s';
+    final minutes = seconds ~/ 60;
+    final remaining = seconds % 60;
+    if (minutes < 60) return '${minutes}m ${remaining}s';
+    return '${minutes ~/ 60}h ${minutes % 60}m';
+  }
+
+  String _formatDownloadBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  Future<void> _showDownloadDetails(DownloadItem item) async {
+    final file = File(item.path);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Download details'),
+        content: FutureBuilder<int?>(
+          future: file.exists().then((exists) =>
+              exists ? file.length() : null),
+          builder: (context, snapshot) {
+            final sizeText = snapshot.connectionState != ConnectionState.done
+                ? 'Checking…'
+                : snapshot.data == null
+                    ? 'Not available'
+                    : _formatDownloadBytes(snapshot.data!);
+            final extension = item.name.contains('.')
+                ? item.name.split('.').last.toUpperCase()
+                : 'Unknown';
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _detailRow('File name', item.name),
+                _detailRow('Type', '$extension • ${item.kind}'),
+                _detailRow('Status', item.status),
+                _detailRow('Progress', '${(item.progress * 100).toStringAsFixed(0)}%'),
+                _detailRow('File size', sizeText),
+                _detailRow('Downloaded / Total', '${_formatDownloadBytes(item.downloadedBytes)} / ${item.totalBytes > 0 ? _formatDownloadBytes(item.totalBytes) : 'Unavailable'}'),
+                _detailRow('Current speed', item.status == 'Downloading' && item.speedBytesPerSecond > 0 ? '${_formatDownloadBytes(item.speedBytesPerSecond.round())}/s' : 'Unavailable'),
+                _detailRow('Elapsed time', item.startedAt == null ? 'Unavailable after app restart' : _formatDuration(DateTime.now().difference(item.startedAt!).inSeconds)),
+                _detailRow('Estimated remaining', item.status == 'Downloading' && item.totalBytes > item.downloadedBytes && item.speedBytesPerSecond > 0 ? _formatDuration(((item.totalBytes - item.downloadedBytes) / item.speedBytesPerSecond).ceil()) : 'Unavailable'),
+                _detailRow(
+                  'Location',
+                  item.publicUri ?? item.path,
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: 2),
+          SelectableText(value, style: Theme.of(context).textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+
+  String mediaSearch = '';
+  String mediaSort = 'Newest';
+
+  Widget _buildMediaList({required bool audio}) {
+    final media = widget.items.where((item) =>
+        item.status == 'Completed' &&
+        (audio ? item.kind == 'Audio' : item.kind != 'Audio')).toList();
+    final query = mediaSearch.trim().toLowerCase();
+    final filteredMedia = media.where((item) =>
+        query.isEmpty ||
+        item.name.toLowerCase().contains(query) ||
+        item.kind.toLowerCase().contains(query)).toList();
+
+    if (mediaSort == 'Newest') {
+      filteredMedia.setAll(0, filteredMedia.reversed.toList());
+    } else if (mediaSort == 'Name A-Z') {
+      filteredMedia.sort((a, b) =>
+          a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    } else if (mediaSort == 'Name Z-A') {
+      filteredMedia.sort((a, b) =>
+          b.name.toLowerCase().compareTo(a.name.toLowerCase()));
+    }
+
+    if (media.isEmpty) {
+      return _emptyState(
+        audio ? Icons.music_note_outlined : Icons.video_library_outlined,
+        audio ? 'No music downloaded' : 'No videos downloaded',
+        audio
+            ? 'Completed audio downloads will appear here.'
+            : 'Completed video downloads will appear here.',
+      );
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+          child: TextField(
+            onChanged: (value) => setState(() => mediaSearch = value),
+            decoration: InputDecoration(
+              hintText: audio ? 'Search music' : 'Search videos',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: mediaSearch.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () => setState(() => mediaSearch = ''),
+                      icon: const Icon(Icons.clear),
+                    ),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${filteredMedia.length} of ${media.length} files',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ),
+              const Text('Sort:'),
+              const SizedBox(width: 8),
+              DropdownButton<String>(
+                value: mediaSort,
+                isDense: true,
+                items: const [
+                  DropdownMenuItem(value: 'Newest', child: Text('Newest')),
+                  DropdownMenuItem(value: 'Oldest', child: Text('Oldest')),
+                  DropdownMenuItem(value: 'Name A-Z', child: Text('Name A-Z')),
+                  DropdownMenuItem(value: 'Name Z-A', child: Text('Name Z-A')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => mediaSort = value);
+                },
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: filteredMedia.isEmpty
+              ? _emptyState(
+                  Icons.search_off,
+                  'No matching files',
+                  'Try another search or clear the search field.',
+                  action: TextButton(
+                    onPressed: () => setState(() => mediaSearch = ''),
+                    child: const Text('Clear search'),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: filteredMedia.length,
+                  itemBuilder: (context, index) {
+                    final item = filteredMedia[index];
+                    final file = File(item.path);
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: Icon(
+                          audio ? Icons.music_note : Icons.play_circle_outline,
+                          size: 30,
+                        ),
+                        title: Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: FutureBuilder<int?>(
+                          future: file.exists().then(
+                              (exists) => exists ? file.length() : null),
+                          builder: (context, snapshot) {
+                            final size = snapshot.data;
+                            return Text(size == null
+                                ? 'Downloaded • Size unavailable'
+                                : 'Downloaded • ${_formatDownloadBytes(size)}');
+                          },
+                        ),
+                        onTap: () => widget.onOpen(item),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (value) {
+                            if (value == 'open') widget.onOpen(item);
+                            if (value == 'delete') _confirmDelete(item);
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'open', child: Text('Open file')),
+                            PopupMenuItem(value: 'delete', child: Text('Delete')),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPrivate() {
+    if (privatePinLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (!privateUnlocked) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline, size: 64),
+              const SizedBox(height: 16),
+              Text(
+                privatePinConfigured ? 'Private Space Locked' : 'Set Up Private Space',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Create a 6-digit PIN or enter your PIN to open this space. '
+                'PIN protection is being set up; file encryption and file moving '
+                'are not available yet.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => _showPrivatePinDialog(
+                  setup: !privatePinConfigured,
+                ),
+                icon: const Icon(Icons.lock_open),
+                label: Text(privatePinConfigured ? 'Unlock' : 'Create PIN'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.lock_open),
+          title: const Text('Private Space'),
+          subtitle: const Text('PIN protected • File storage setup pending'),
+          trailing: TextButton.icon(
+            onPressed: () => setState(() => privateUnlocked = false),
+            icon: const Icon(Icons.lock),
+            label: const Text('Lock'),
+          ),
+        ),
+        const Expanded(
+          child: Center(
+            child: Text(
+              'Private file storage is not ready yet. No files have been moved.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'My Files',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
+        ),
+        Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: TabBar(
+            controller: tabController,
+            isScrollable: true,
+            tabs: const [
+              Tab(icon: Icon(Icons.downloading_outlined), text: 'Downloads'),
+              Tab(icon: Icon(Icons.video_library_outlined), text: 'Videos'),
+              Tab(icon: Icon(Icons.music_note_outlined), text: 'Music'),
+              Tab(icon: Icon(Icons.lock_outline), text: 'Private'),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: tabController,
+            children: [
+              _buildDownloads(),
+              _buildMediaList(audio: false),
+              _buildMediaList(audio: true),
+              _buildPrivate(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+class LibraryTab extends StatefulWidget {
+  const LibraryTab({super.key, required this.downloads});
+  final List<DownloadItem> downloads;
+
+  @override
+  State<LibraryTab> createState() => _LibraryTabState();
+}
+
+
+class _LibraryTabState extends State<LibraryTab> {
+  int mediaTab = 0;
+  String librarySearch = '';
+  bool newestFirst = true;
+
+  bool loading = false;
+  bool permissionDenied = false;
+  bool loadingMore = false;
+  String? errorMessage;
+
+  List<AssetEntity> videos = [];
+  List<AssetEntity> audios = [];
+
+  AssetPathEntity? videoPath;
+  AssetPathEntity? audioPath;
+
+  int videoPage = 0;
+  int audioPage = 0;
+
+  bool hasMoreVideos = true;
+  bool hasMoreAudios = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _scanDevice();
+  }
+
+  Future<void> _scanDevice() async {
+    if (loading) return;
+
+    setState(() {
+      loading = true;
+      permissionDenied = false;
+      errorMessage = null;
+      loadingMore = false;
+      videos = [];
+      audios = [];
+      videoPage = 0;
+      audioPage = 0;
+      hasMoreVideos = true;
+      hasMoreAudios = true;
+    });
+
+    try {
+      final permission = await PhotoManager.requestPermissionExtend();
+
+      if (!permission.isAuth && !permission.hasAccess) {
+        if (!mounted) return;
+        setState(() {
+          permissionDenied = true;
+          loading = false;
+        });
+        return;
+      }
+
+      final videoPaths = await PhotoManager.getAssetPathList(
+        type: RequestType.video,
+        onlyAll: true,
+      );
+
+      final audioPaths = await PhotoManager.getAssetPathList(
+        type: RequestType.audio,
+        onlyAll: true,
+      );
+
+      videoPath = videoPaths.isEmpty ? null : videoPaths.first;
+      audioPath = audioPaths.isEmpty ? null : audioPaths.first;
+
+      final videoList = videoPath == null
+          ? <AssetEntity>[]
+          : await videoPath!.getAssetListPaged(
+              page: 0,
+              size: 60,
+            );
+
+      final audioList = audioPath == null
+          ? <AssetEntity>[]
+          : await audioPath!.getAssetListPaged(
+              page: 0,
+              size: 60,
+            );
+
+      if (!mounted) return;
+
+      setState(() {
+        videos = videoList;
+        audios = audioList;
+        hasMoreVideos = videoList.length == 60;
+        hasMoreAudios = audioList.length == 60;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage =
+            'Could not scan device media. Please try again.';
+        loading = false;
+      });
+    }
+  }
+
+  Future<void> _loadMoreDeviceMedia() async {
+    if (loadingMore) return;
+
+    final isVideo = mediaTab == 0;
+    final path = isVideo ? videoPath : audioPath;
+    final hasMore = isVideo ? hasMoreVideos : hasMoreAudios;
+
+    if (path == null || !hasMore) return;
+
+    setState(() {
+      loadingMore = true;
+    });
+
+    try {
+      final nextPage = isVideo ? videoPage + 1 : audioPage + 1;
+
+      final newItems = await path.getAssetListPaged(
+        page: nextPage,
+        size: 60,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        if (isVideo) {
+          videos.addAll(newItems);
+          videoPage = nextPage;
+          hasMoreVideos = newItems.length == 60;
+        } else {
+          audios.addAll(newItems);
+          audioPage = nextPage;
+          hasMoreAudios = newItems.length == 60;
+        }
+
+        loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loadingMore = false;
+        errorMessage = 'Could not load more media. Please try again.';
+      });
+    }
+  }
+
+
+  Future<void> _openDeviceAsset(AssetEntity asset) async {
+    final file = await asset.file;
+    if (file == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This media file is not available.')),
+      );
+      return;
+    }
+    await OpenFilex.open(file.path);
+  }
+
+  Future<void> _openDownloaded(DownloadItem item) async {
+    await OpenFilex.open(item.path);
+  }
+
+@override
+Widget build(BuildContext context) {
+  final sourceItems = mediaTab == 0 ? videos : audios;
+
+final deviceItems = sourceItems
+    .where((asset) => (asset.title ?? '')
+    .toLowerCase()
+        .toLowerCase()
+        .contains(librarySearch.toLowerCase()))
+    .toList();
+
+deviceItems.sort((a, b) => newestFirst
+    ? b.createDateTime.compareTo(a.createDateTime)
+    : a.createDateTime.compareTo(b.createDateTime));
+
+final hasMoreDeviceItems =
+    mediaTab == 0 ? hasMoreVideos : hasMoreAudios;
+  return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'My Library',
+                      style: TextStyle(
+                        fontSize: 27,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Phone media and completed downloads',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: loading ? null : _scanDevice,
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Scan phone again',
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(
+                value: 0,
+                icon: Icon(Icons.video_library_outlined),
+                label: Text('Videos'),
+              ),
+              ButtonSegment(
+                value: 1,
+                icon: Icon(Icons.audiotrack),
+                label: Text('Audio'),
+              ),
+              ButtonSegment(
+                value: 2,
+                icon: Icon(Icons.download_done),
+                label: Text('Downloads'),
+              ),
+            ],
+            selected: {mediaTab},
+            onSelectionChanged: (value) =>
+                setState(() => mediaTab = value.first),
+          ),
+        ),        if (mediaTab != 2)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    onChanged: (value) {
+                      setState(() {
+                        librarySearch = value;
+                      });
+                    },
+                    decoration: const InputDecoration(
+                      hintText: 'Search videos or audio...',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: newestFirst ? 'Newest first' : 'Oldest first',
+                  onPressed: () {
+                    setState(() {
+                      newestFirst = !newestFirst;
+                    });
+                  },
+                  icon: Icon(
+                    newestFirst
+                        ? Icons.arrow_downward
+                        : Icons.arrow_upward,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: Builder(
+            builder: (context) {
+              if (loading) {
+                return const Center(
+                  child: CircularProgressIndicator(),
+                );
+              }
+
+              if (permissionDenied) {
+                return EmptyTab(
+                  icon: Icons.lock_outline,
+                  title: 'Media permission needed',
+                  message:
+                      'Allow VideoHub Pro to access the phone media you choose.',
+                  action: FilledButton(
+                    onPressed: _scanDevice,
+                    child: const Text('Grant permission'),
+                  ),
+                );
+              }
+
+              if (errorMessage != null) {
+                return EmptyTab(
+                  icon: Icons.error_outline,
+                  title: 'Library scan failed',
+                  message: errorMessage!,
+                  action: FilledButton(
+                    onPressed: _scanDevice,
+                    child: const Text('Try again'),
+                  ),
+                );
+              }
+
+              if (mediaTab == 2) {
+                return _buildDownloads();
+              }
+
+              if (deviceItems.isEmpty) {
+                return EmptyTab(
+                  icon: mediaTab == 0
+                      ? Icons.video_library_outlined
+                      : Icons.music_note,
+                  title: 'No media found',
+                  message:
+                      'Media available to this app will appear here.',
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: deviceItems.length +
+                    (hasMoreDeviceItems ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index == deviceItems.length) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 16,
+                      ),
+                      child: Center(
+                        child: loadingMore
+                            ? const CircularProgressIndicator()
+                            : FilledButton.icon(
+                                onPressed: _loadMoreDeviceMedia,
+                                icon: const Icon(Icons.expand_more),
+                                label: const Text('Load More'),
+                              ),
+                      ),
+                    );
+                  }
+
+                  final asset = deviceItems[index];
+                  return _DeviceMediaTile(
+                    asset: asset,
+                    onTap: () => _openDeviceAsset(asset),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+
+    );
+  }
+
+  Widget _buildDownloads() {
+    if (widget.downloads.isEmpty) {
+      return const EmptyTab(
+        icon: Icons.download_done,
+        title: 'No completed downloads',
+        message: 'Completed downloads will appear here.',
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: widget.downloads.length,
+      itemBuilder: (context, index) {
+        final item = widget.downloads[index];
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: Icon(
+              item.kind == 'Audio' ? Icons.audiotrack : Icons.video_file,
+            ),
+            title: Text(item.name),
+            subtitle: Text(item.kind),
+            trailing: IconButton(
+              icon: const Icon(Icons.play_arrow),
+              onPressed: () => _openDownloaded(item),
+            ),
+            onTap: () => _openDownloaded(item),
+          ),
+        );
+      },
+    );
+  }
+}class _DeviceMediaTile extends StatelessWidget {
+  const _DeviceMediaTile({
+    required this.asset,
+    required this.onTap,
+  });
+
+  final AssetEntity asset;
+  final VoidCallback onTap;
+
+  String _duration(int seconds) {
+    final d = Duration(seconds: seconds);
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60);
+    final s = d.inSeconds.remainder(60);
+    if (h > 0) {
+      return '${h.toString().padLeft(2, '0')}:'
+          '${m.toString().padLeft(2, '0')}:'
+          '${s.toString().padLeft(2, '0')}';
+    }
+    return '${m.toString().padLeft(2, '0')}:'
+        '${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = asset.title ?? 'Untitled media';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: SizedBox(
+          width: 58,
+          height: 58,
+          child: asset.type == AssetType.video
+              ? FutureBuilder<Uint8List?>(
+                  future: asset.thumbnailDataWithSize(
+                    const ThumbnailSize(180, 180),
+                  ),
+                  builder: (context, snapshot) {
+                    if (snapshot.data == null) {
+                      return const ColoredBox(
+                        color: Color(0xFF292B3A),
+                        child: Icon(
+                          Icons.video_file,
+                          color: Colors.white,
+                        ),
+                      );
+                    }
+                    return Image.memory(
+                      snapshot.data!,
+                      fit: BoxFit.cover,
+                    );
+                  },
+                )
+              : const CircleAvatar(child: Icon(Icons.music_note)),
+        ),
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          asset.type == AssetType.video
+              ? 'Video • ${_duration(asset.duration)}'
+              : 'Audio • ${_duration(asset.duration)}',
+        ),
+        trailing: const Icon(Icons.play_arrow),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+  class SettingsTab extends StatelessWidget {
+  const SettingsTab({
+    super.key,
+    required this.darkMode,
+    required this.lightStyle,
+    required this.onDarkModeChanged,
+    required this.onLightStyleChanged,
+    required this.maxConcurrentDownloads,
+    required this.onMaxConcurrentDownloadsChanged,
+    required this.wifiOnly,
+    required this.onWifiOnlyChanged,
+    required this.notificationsEnabled,
+    required this.onNotificationsChanged,
+    required this.autoPlayEnabled,
+    required this.onAutoPlayChanged,
+    required this.onGoogleSignIn,
+    required this.onClearSearchHistory,
+    required this.downloads,
+    required this.onDeleteDownload,
+  });
+
+  final bool darkMode;
+  final String lightStyle;
+  final ValueChanged<bool> onDarkModeChanged;
+  final ValueChanged<String> onLightStyleChanged;
+  final int maxConcurrentDownloads;
+  final ValueChanged<int> onMaxConcurrentDownloadsChanged;
+  final bool wifiOnly;
+  final ValueChanged<bool> onWifiOnlyChanged;
+  final bool notificationsEnabled;
+  final ValueChanged<bool> onNotificationsChanged;
+  final bool autoPlayEnabled;
+  final ValueChanged<bool> onAutoPlayChanged;
+  final VoidCallback onGoogleSignIn;
+  final VoidCallback onClearSearchHistory;
+  final List<DownloadItem> downloads;
+  final Future<void> Function(DownloadItem) onDeleteDownload;
+
+  Future<int> _calculateDownloadedBytes() async {
+    var total = 0;
+    for (final item in downloads.where((entry) => entry.status == 'Completed')) {
+      final file = File(item.path);
+      if (await file.exists()) total += await file.length();
+    }
+    return total;
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Settings',
+          style: TextStyle(
+            fontSize: 27,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // 1. ACCOUNT
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.person_outline),
+            title: const Text('Account'),
+            
+            children: [
+              StreamBuilder<User?>(
+                stream: FirebaseAuth.instance.authStateChanges(),
+                builder: (context, snapshot) {
+                  final user = snapshot.data;
+
+                  if (user == null) {
+                    return const ListTile(
+                      leading: CircleAvatar(
+                        child: Icon(Icons.person_outline),
+                      ),
+                      title: Text('Sign In / Create Account'),
+                      subtitle: Text('Sign in to manage your account'),
+                    );
+                  }
+
+                  return Column(
+                    children: [
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundImage: user.photoURL != null
+                              ? NetworkImage(user.photoURL!)
+                              : null,
+                          child: user.photoURL == null
+                              ? const Icon(Icons.person)
+                              : null,
+                        ),
+                        title: Text(user.displayName ?? 'User'),
+                        subtitle: Text(user.email ?? ''),
+                        trailing: IconButton(
+                          tooltip: 'Sign out',
+                          icon: const Icon(Icons.logout),
+                          onPressed: () async {
+                            await FirebaseAuth.instance.signOut();
+                            await GoogleSignIn.instance.signOut();
+                          },
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.badge_outlined),
+                        title: const Text('Account Details'),
+                        subtitle: const Text('View your profile information'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Account Details'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Name: ${user.displayName ?? 'Not set'}'),
+                                  const SizedBox(height: 8),
+                                  Text('Email: ${user.email ?? 'Not available'}'),
+                                  const SizedBox(height: 8),
+                                  Text('Email verified: ${user.emailVerified ? 'Yes' : 'No'}'),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.manage_accounts_outlined),
+                        title: const Text('Manage Account'),
+                        subtitle: const Text('View sign-in and security information'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          final providers = user.providerData
+                              .map((provider) => provider.providerId)
+                              .toSet()
+                              .join(', ');
+                          showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Manage Account'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Sign-in method: ${providers.isEmpty ? 'Unknown' : providers}'),
+                                  const SizedBox(height: 8),
+                                  Text('Account ID: ${user.uid}'),
+                                  const SizedBox(height: 8),
+                                  const Text('Your account is securely managed by Firebase.'),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  );
+                },
+              ),
+                            StreamBuilder<User?>(
+                stream: FirebaseAuth.instance.authStateChanges(),
+                builder: (context, snapshot) {
+                  if (snapshot.data != null) {
+                    return const SizedBox.shrink();
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: onGoogleSignIn,
+                          icon: Image.asset(
+                            'assets/images/g-logo.png',
+                            width: 24,
+                            height: 24,
+                          ),
+                          label: const Text('Continue with Google'),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (context) =>
+                                  const EmailAuthDialog(),
+                            );
+                          },
+                          icon: const Icon(Icons.email_outlined),
+                          label: const Text('Continue with Email'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+
+        // 2. APPEARANCE
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('Appearance'),
+            
+            children: [
+              SwitchListTile(
+                title: const Text('Dark mode'),
+                subtitle: const Text(
+                  'Use the premium dark appearance',
+                ),
+                value: darkMode,
+                onChanged: onDarkModeChanged,
+              ),
+              const Divider(),
+              const ListTile(
+                title: Text('Light theme styles'),
+                subtitle: Text('Choose a style for light mode'),
+              ),
+              for (final style in ['Classic', 'Minimal', 'Ocean'])
+                RadioListTile<String>(
+                  title: Text(style),
+                  value: style,
+                  groupValue: lightStyle,
+                  onChanged: (value) {
+                    if (value != null) {
+                      onLightStyleChanged(value);
+                    }
+                  },
+                ),
+            ],
+          ),
+        ),
+
+        // 3. DOWNLOAD SETTINGS
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.download_outlined),
+            title: const Text('Download Settings'),
+            
+            children: [
+              ListTile(
+                title: const Text('Simultaneous downloads'),
+                subtitle: const Text(
+                  'Maximum 5 downloads at a time',
+                ),
+                trailing: DropdownButton<int>(
+                  value: maxConcurrentDownloads,
+                  items: List.generate(
+                    5,
+                    (index) => DropdownMenuItem<int>(
+                      value: index + 1,
+                      child: Text('${index + 1}'),
+                    ),
+                  ),
+                  onChanged: (value) {
+                    if (value != null) {
+                      onMaxConcurrentDownloadsChanged(value);
+                    }
+                  },
+                ),
+              ),
+              SwitchListTile(
+                title: const Text('Wi-Fi Only'),
+                subtitle: Text(
+                  wifiOnly
+                      ? 'Downloads only on Wi-Fi'
+                      : 'Mobile data is allowed',
+                ),
+                value: wifiOnly,
+                onChanged: onWifiOnlyChanged,
+              ),
+            ],
+          ),
+        ),
+
+        // 4. GENERAL SETTINGS
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('General Settings'),
+           
+            children: [
+              SwitchListTile(
+                title: const Text('Notifications'),
+                subtitle: const Text('Enable app notifications'),
+                value: notificationsEnabled,
+                onChanged: onNotificationsChanged,
+              ),
+              SwitchListTile(
+                title: const Text('Auto-play'),
+                subtitle: const Text('Automatically play videos'),
+                value: autoPlayEnabled,
+                onChanged: onAutoPlayChanged,
+              ),
+              ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('Clear Search History'),
+                subtitle: const Text(
+                  'Remove saved recent searches',
+                ),
+                trailing: const Icon(Icons.delete_outline),
+                onTap: onClearSearchHistory,
+              ),
+            ],
+          ),
+        ),
+
+        // 5. STORAGE
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.storage_outlined),
+            title: const Text('Storage'),
+            children: [
+              StorageSettingsPanel(
+                downloads: downloads,
+                onDeleteDownload: onDeleteDownload,
+              ),
+            ],
+          ),
+        ),
+
+        // 6. ABOUT
+        Card(
+          child: ExpansionTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('About'),
+            
+            children: [
+              const ListTile(
+                leading: Icon(Icons.ondemand_video_outlined),
+                title: Text('VideoHub Pro'),
+                subtitle: Text('Your personal media browsing and download manager'),
+              ),
+              const ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('App version'),
+                subtitle: Text('Version 1.0.0 • Build 2'),
+              ),
+              const ListTile(
+                leading: Icon(Icons.play_circle_outline),
+                title: Text('Media experience'),
+                subtitle: Text(
+                  'Browse and play supported videos, manage your downloads, '
+                  'and organize your media in one place.',
+                ),
+              ),
+              const ListTile(
+                leading: Icon(Icons.download_done_outlined),
+                title: Text('Downloads'),
+                subtitle: Text(
+                  'Downloaded files are managed in your device storage. '
+                  'Only download content you own or are authorized to save.',
+                ),
+              ),
+              const ListTile(
+                leading: Icon(Icons.palette_outlined),
+                title: Text('Personalization'),
+                subtitle: Text(
+                  'Choose dark mode or one of the available light theme styles.',
+                ),
+              ),
+              const ListTile(
+                leading: Icon(Icons.security_outlined),
+                title: Text('Account and privacy'),
+                subtitle: Text(
+                  'Sign-in is handled securely through Firebase Authentication. '
+                  'Review app permissions and account settings on your device.',
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Text(
+                  'VideoHub Pro • Made for your media experience',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+      
+class StorageSettingsPanel extends StatefulWidget {
+  const StorageSettingsPanel({
+    super.key,
+    required this.downloads,
+    required this.onDeleteDownload,
+  });
+
+  final List<DownloadItem> downloads;
+  final Future<void> Function(DownloadItem) onDeleteDownload;
+
+  @override
+  State<StorageSettingsPanel> createState() => _StorageSettingsPanelState();
+}
+
+class _StorageSettingsPanelState extends State<StorageSettingsPanel> {
+  final Set<String> selectedPaths = {};
+  bool largestFirst = false;
+  int refreshKey = 0;
+  String? selectedFolderUri;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSelectedFolder();
+  }
+
+  Future<void> _loadSelectedFolder() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => selectedFolderUri = prefs.getString('customDownloadTreeUri'));
+  }
+
+  Future<void> _chooseDownloadFolder() async {
+    try {
+      final uri = await downloadStorageChannel.invokeMethod<String>('chooseDownloadFolder');
+      if (uri == null || uri.isEmpty) return;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('customDownloadTreeUri', uri);
+      if (!mounted) return;
+      setState(() => selectedFolderUri = uri);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Download folder updated for new downloads.')),
+      );
+    } on PlatformException catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Could not select folder.')),
+      );
+    }
+  }
+
+  Future<void> _resetDownloadFolder() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('customDownloadTreeUri');
+    if (!mounted) return;
+    setState(() => selectedFolderUri = null);
+  }
+
+  Future<int> _fileSize(DownloadItem item) async {
+    final file = File(item.path);
+    if (!await file.exists()) return 0;
+    return await file.length();
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  Future<void> _deleteSelected(List<DownloadItem> completed) async {
+    final targets = completed
+        .where((item) => selectedPaths.contains(item.path))
+        .toList();
+    if (targets.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete selected downloads?'),
+        content: Text('Delete ${targets.length} selected file(s) from this device?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    for (final item in targets) {
+      await widget.onDeleteDownload(item);
+    }
+    if (!mounted) return;
+    setState(() {
+      selectedPaths.clear();
+      refreshKey++;
+    });
+  }
+
+  Future<void> _clearAll(List<DownloadItem> completed) async {
+    if (completed.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear all downloads?'),
+        content: Text('Delete all ${completed.length} completed downloaded file(s)? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete all'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    for (final item in completed) {
+      await widget.onDeleteDownload(item);
+    }
+    if (!mounted) return;
+    setState(() {
+      selectedPaths.clear();
+      refreshKey++;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = widget.downloads
+        .where((item) => item.status == 'Completed')
+        .toList();
+
+    return FutureBuilder<List<int>>(
+      key: ValueKey(refreshKey),
+      future: Future.wait(completed.map(_fileSize)),
+      builder: (context, snapshot) {
+        final sizes = snapshot.data ?? List<int>.filled(completed.length, 0);
+        final totalBytes = sizes.fold<int>(0, (sum, size) => sum + size);
+        final indexed = List.generate(completed.length, (index) => index);
+        if (largestFirst && snapshot.hasData) {
+          indexed.sort((a, b) => sizes[b].compareTo(sizes[a]));
+        }
+
+        return Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.folder_outlined),
+              title: const Text('Download location'),
+              subtitle: Text(
+                selectedFolderUri == null
+                    ? 'Internal Storage/Download/VideoHub Pro'
+                    : 'Custom folder selected',
+              ),
+              trailing: TextButton(
+                onPressed: _chooseDownloadFolder,
+                child: const Text('Change'),
+              ),
+            ),
+            if (selectedFolderUri != null)
+              ListTile(
+                leading: const Icon(Icons.restore),
+                title: const Text('Use default folder'),
+                subtitle: const Text('Download/VideoHub Pro'),
+                onTap: _resetDownloadFolder,
+              ),
+            ListTile(
+              leading: const Icon(Icons.phone_android),
+              title: const Text('Downloaded files'),
+              subtitle: Text(
+                snapshot.connectionState == ConnectionState.waiting
+                    ? 'Calculating storage…'
+                    : '${completed.length} files • ${_formatBytes(totalBytes)} used',
+              ),
+              trailing: IconButton(
+                tooltip: 'Refresh storage',
+                icon: const Icon(Icons.refresh),
+                onPressed: () => setState(() => refreshKey++),
+              ),
+            ),
+            if (completed.isNotEmpty) ...[
+              ListTile(
+                leading: const Icon(Icons.sort),
+                title: const Text('Sort by largest file'),
+                trailing: Switch(
+                  value: largestFirst,
+                  onChanged: (value) => setState(() => largestFirst = value),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() {
+                        if (selectedPaths.length == completed.length) {
+                          selectedPaths.clear();
+                        } else {
+                          selectedPaths
+                            ..clear()
+                            ..addAll(completed.map((item) => item.path));
+                        }
+                      }),
+                      child: Text(
+                        selectedPaths.length == completed.length
+                            ? 'Deselect all'
+                            : 'Select all',
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: selectedPaths.isEmpty
+                          ? null
+                          : () => _deleteSelected(completed),
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text('Delete selected (${selectedPaths.length})'),
+                    ),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_sweep_outlined),
+                title: const Text('Clear all downloads'),
+                subtitle: const Text('Delete every completed download'),
+                onTap: () => _clearAll(completed),
+              ),
+            ],
+            if (completed.isEmpty)
+              const ListTile(
+                leading: Icon(Icons.folder_open_outlined),
+                title: Text('No completed downloads'),
+                subtitle: Text('Your downloaded media will appear here.'),
+              ),
+            for (final index in indexed)
+              CheckboxListTile(
+                value: selectedPaths.contains(completed[index].path),
+                onChanged: (checked) => setState(() {
+                  if (checked == true) {
+                    selectedPaths.add(completed[index].path);
+                  } else {
+                    selectedPaths.remove(completed[index].path);
+                  }
+                }),
+                secondary: const Icon(Icons.insert_drive_file_outlined),
+                title: Text(
+                  completed[index].name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  snapshot.hasData
+                      ? _formatBytes(sizes[index])
+                      : 'Checking file size…',
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class EmailAuthDialog extends StatefulWidget {
+  const EmailAuthDialog({super.key});
+
+  @override
+  State<EmailAuthDialog> createState() =>
+      _EmailAuthDialogState();
+}
+
+class _EmailAuthDialogState extends State<EmailAuthDialog> {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  bool isCreateAccount = false;
+  bool isLoading = false;
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter email and password.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      if (isCreateAccount) {
+        await FirebaseAuth.instance
+            .createUserWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      } else {
+        await FirebaseAuth.instance
+            .signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        );
+      }
+
+      if (!mounted) return;
+      Navigator.pop(context);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message ?? 'Authentication failed.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  Future<void> resetPassword() async {
+    final email = emailController.text.trim();
+
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter your email address first.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(
+        email: email,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password reset email sent.'),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message ?? 'Could not send reset email.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        isCreateAccount ? 'Create Account' : 'Email Sign In',
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email Address',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                prefixIcon: Icon(Icons.lock_outline),
+              ),
+            ),
+            if (!isCreateAccount)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: isLoading ? null : resetPassword,
+                  child: const Text('Forgot Password?'),
+                ),
+              ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: isLoading ? null : submit,
+                child: isLoading
+                    ? const CircularProgressIndicator()
+                    : Text(
+                        isCreateAccount
+                            ? 'Create Account'
+                            : 'Sign In',
+                      ),
+              ),
+            ),
+            TextButton(
+              onPressed: isLoading
+                  ? null
+                  : () {
+                      setState(() {
+                        isCreateAccount = !isCreateAccount;
+                      });
+                    },
+              child: Text(
+                isCreateAccount
+                    ? 'Already have an account? Sign In'
+                    : 'Create a new account',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class FeatureTile extends StatelessWidget {
+  const FeatureTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: ListTile(
+          leading: CircleAvatar(child: Icon(icon)),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(subtitle),
+        ),
+      );
+}
+
+class EmptyTab extends StatelessWidget {
+  const EmptyTab({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 62, color: Colors.grey),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(message, textAlign: TextAlign.center),
+              if (action != null) ...[
+                const SizedBox(height: 16),
+                action!,
+              ],
+            ],
+          ),
+        ),
+      );
+}
+class ClipsTab extends StatefulWidget {
+  const ClipsTab({
+    super.key,
+    required this.videos,
+    required this.onVideoTap,
+    this.onLoadMore,
+  });
+
+  final List<Map<String, String>> videos;
+  final Future<void> Function(String) onVideoTap;
+  final Future<void> Function()? onLoadMore;
+
+  @override
+  State<ClipsTab> createState() => _ClipsTabState();
+}
+  
+
+
+
+class _ClipsTabState extends State<ClipsTab>
+    with SingleTickerProviderStateMixin {
+  late TabController tabController;
+
+  final List<String> categories = [
+    'All',
+    'Entertainment',
+    'Music',
+    'Comedy',
+    'Sports',
+    'Education',
+  ];
+
+  String selectedCategory = 'All';
+  String selectedPlatform = 'YouTube';
+int _durationSeconds(String value) {
+  final match = RegExp(
+    r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$',
+  ).firstMatch(value);
+
+  if (match == null) return 999999;
+
+  final hours = int.tryParse(match.group(1) ?? '0') ?? 0;
+  final minutes = int.tryParse(match.group(2) ?? '0') ?? 0;
+  final seconds = int.tryParse(match.group(3) ?? '0') ?? 0;
+
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+List<Map<String, String>> get shortVideos {
+  return widget.videos.where((video) {
+    return _durationSeconds(video['duration'] ?? '') <= 180;
+  }).toList();
+}
+  @override
+  void initState() {
+    super.initState();
+    tabController = TabController(length: 5, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    tabController.dispose();
+    super.dispose();
+  }
+Widget _platformButton(
+  String name,
+  IconData icon,
+) {
+  final bool isSelected = selectedPlatform == name;
+
+  return InkWell(
+    onTap: () {
+      setState(() {
+        selectedPlatform = name;
+        tabController.animateTo(0);
+      });
+    },
+    borderRadius: BorderRadius.circular(12),
+    child: Container(
+      width: 145,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.grey.shade300,
+          width: isSelected ? 2 : 1,
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 34),
+          const SizedBox(height: 8),
+          Text(name),
+        ],
+      ),
+    ),
+  );
+}
+  Widget emptyClips(String title, String message) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.video_collection_outlined,
+            size: 65,
+            color: Colors.grey,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Clips',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.search),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+  height: 100,
+  child: ListView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    children: [
+  _platformButton('YouTube', Icons.play_circle_fill),
+  _platformButton('Facebook', Icons.facebook),
+  _platformButton('Instagram', Icons.camera_alt),
+  _platformButton('Google', Icons.language),
+  _platformButton('Dailymotion', Icons.ondemand_video),
+  _platformButton('TikTok', Icons.music_video),
+],
+  ),
+),TabBar(
+          controller: tabController,
+          isScrollable: true,
+          tabs: const [
+            Tab(text: 'For You'),
+            Tab(text: 'Following'),
+            Tab(text: 'Trending'),
+            Tab(text: 'Categories'),
+            Tab(text: 'Saved'),
+          ],
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: tabController,
+            children: [
+              ListView.builder(
+  padding: const EdgeInsets.all(12),
+  itemCount: shortVideos.isEmpty ? 1 : shortVideos.length,
+  itemBuilder: (context, index) {
+    if (shortVideos.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(30),
+          child: Text('No short videos available'),
+        ),
+      );
+    }
+
+    final video = shortVideos[index];;
+
+        return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 90,
+            height: 160,
+            child: Image.network(
+              video['thumbnail'] ?? '',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) =>
+                  const Icon(Icons.video_library, size: 45),
+            ),
+          ),
+          Expanded(
+            child: ListTile(
+              title: Text(
+                video['title'] ?? '',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(video['channel'] ?? ''),
+              onTap: () =>
+                  widget.onVideoTap(video['id'] ?? ''),
+            ),
+          ),
+        ],
+      ),
+    );
+    
+  },
+),
+              emptyClips(
+                'Following',
+                'Videos from followed creators will appear here.',
+              ),
+              emptyClips(
+                'Trending',
+                'Popular clips will appear here.',
+              ),
+              ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  const Text(
+                    'Explore Categories',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  
+Wrap(
+  spacing: 10,
+  runSpacing: 10,
+  children: categories.map((category) {
+    final icons = {
+      'All': Icons.apps,
+      'Entertainment': Icons.movie_outlined,
+      'Music': Icons.music_note,
+      'Comedy': Icons.sentiment_very_satisfied,
+      'Sports': Icons.sports,
+      'Education': Icons.school_outlined,
+    };
+
+    return ChoiceChip(
+      avatar: Icon(
+        icons[category] ?? Icons.video_library,
+        size: 18,
+      ),
+      label: Text(category),
+      selected: selectedCategory == category,
+      onSelected: (selected) {
+        if (!selected) return;
+        setState(() {
+          selectedCategory = category;
+        });
+      },
+    );
+  }).toList(),
+),
+
+                  const SizedBox(height: 24),
+                  emptyClips(
+                    selectedCategory,
+                    'Clips from this category will appear here.',
+                  ),
+                ],
+              ),
+              emptyClips(
+                'Saved Clips',
+                'Your saved clips will appear here.',
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+).hasMatch(value)) {
+                      return 'Enter exactly 6 digits';
+                    }
+                    return null;
+                  },
+                ),
+                if (setup)
+                  TextFormField(
+                    controller: confirmController,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: const InputDecoration(
+                      labelText: 'Confirm PIN',
+                      prefixIcon: Icon(Icons.verified_user_outlined),
+                    ),
+                    validator: (value) => value != pinController.text
+                        ? 'PINs do not match'
+                        : null,
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      refreshDialog(() => saving = true);
+                      final savedPin = await _privatePinStorage.read(
+                          key: 'private_space_pin');
+                      if (setup) {
+                        await _privatePinStorage.write(
+                          key: 'private_space_pin',
+                          value: pinController.text,
+                        );
+                        if (mounted) {
+                          setState(() {
+                            privatePinConfigured = true;
+                            privateUnlocked = true;
+                          });
+                        }
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      } else if (savedPin == pinController.text) {
+                        if (mounted) setState(() => privateUnlocked = true);
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      } else {
+                        refreshDialog(() => saving = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Incorrect PIN')),
+                        );
+                      }
+                    },
+              child: Text(setup ? 'Save PIN' : 'Unlock'),
+            ),
+          ],
+        ),
+      ),
+    );
+    pinController.dispose();
+    confirmController.dispose();
+  }
 
   @override
   void initState() {
