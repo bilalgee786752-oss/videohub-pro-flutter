@@ -444,7 +444,7 @@ jobs:
           if "com.ryanheise.audioservice.AudioService" not in content:
               content = content.replace(
                   "    </application>",
-                  audio_components + "\\n    </application>",
+                  audio_components + "\n    </application>",
                   1
               )
 
