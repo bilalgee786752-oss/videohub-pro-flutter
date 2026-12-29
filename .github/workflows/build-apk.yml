@@ -402,7 +402,7 @@ jobs:
           )
 
           activity_match = re.search(
-              r'<activity\\b(?=[^>]*android:name="\\.MainActivity")[^>]*>',
+              r'<activity\b(?=[^>]*android:name="\.MainActivity")[^>]*>',
               content
           )
           if not activity_match:
