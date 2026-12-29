@@ -26,7 +26,7 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:video_player/video_player.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:just_audio/just_audio.dart' as ja;
 import 'package:just_audio_background/just_audio_background.dart';
 
 const MethodChannel downloadStorageChannel = MethodChannel('videohub_pro/download_storage');
@@ -5495,7 +5495,7 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                                   : null,
                               icon: const Icon(Icons.skip_previous_rounded, size: 38),
                             ),
-                            StreamBuilder<PlayerState>(
+                            StreamBuilder<ja.PlayerState>(
                               stream: player.playerStateStream,
                               builder: (context, snapshot) {
                                 final playing = snapshot.data?.playing ?? false;
