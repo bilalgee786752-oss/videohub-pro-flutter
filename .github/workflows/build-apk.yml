@@ -73,13 +73,13 @@ jobs:
           import android.net.Uri
           import android.os.Build
           import android.provider.MediaStore
-          import io.flutter.embedding.android.FlutterActivity
+          import com.ryanheise.audioservice.AudioServiceActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
           import java.io.File
           import java.io.FileInputStream
 
-          class MainActivity : FlutterActivity() {
+          class MainActivity : AudioServiceActivity() {
               private val channelName = "videohub_pro/download_storage"
               private val folderRequestCode = 7412
               private var pendingFolderResult: MethodChannel.Result? = null
