@@ -25,6 +25,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:video_player/video_player.dart';
 
 const MethodChannel downloadStorageChannel = MethodChannel('videohub_pro/download_storage');
 const String youtubeApiKey = String.fromEnvironment(
@@ -814,7 +815,13 @@ Future<void> _setAutoPlayEnabled(bool value) async {
 
   Future<void> _openDownload(DownloadItem item) async {
     if (item.status != 'Completed') return;
-    await OpenFilex.open(item.path);
+    if (item.kind == 'Audio') {
+      await OpenFilex.open(item.path);
+    } else {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => VideoPlayerScreen(file: File(item.path), title: item.name),
+      ));
+    }
   }
 
   void _message(String value) {
@@ -2485,7 +2492,13 @@ class _DownloadsTabState extends State<DownloadsTab>
   Future<void> _openPrivateFile(Map<String, dynamic> item) async {
     try {
       final restored = await _decryptPrivateFile(item, preview: true);
-      await OpenFilex.open(restored.path);
+      if (item['category'] == 'Videos') {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => VideoPlayerScreen(file: restored, title: item['name'] as String),
+        ));
+      } else {
+        await OpenFilex.open(restored.path);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -3704,11 +3717,23 @@ class _LibraryTabState extends State<LibraryTab> {
       );
       return;
     }
-    await OpenFilex.open(file.path);
+    if (mediaTab == 0) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => VideoPlayerScreen(file: file, title: asset.title ?? 'Video'),
+      ));
+    } else {
+      await OpenFilex.open(file.path);
+    }
   }
 
   Future<void> _openDownloaded(DownloadItem item) async {
-    await OpenFilex.open(item.path);
+    if (mediaTab == 0) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => VideoPlayerScreen(file: File(item.path), title: item.name),
+      ));
+    } else {
+      await OpenFilex.open(item.path);
+    }
   }
 
 @override
@@ -5227,3 +5252,200 @@ Wrap(
     );
   }
 }
+
+
+class VideoPlayerScreen extends StatefulWidget {
+  const VideoPlayerScreen({super.key, required this.file, required this.title});
+  final File file;
+  final String title;
+  @override
+  State<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
+}
+
+class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
+  late final VideoPlayerController controller;
+  bool ready = false, failed = false, controlsVisible = true, fullscreen = false;
+  double playbackSpeed = 1.0, volume = 1.0;
+  List<Map<String, dynamic>> subtitles = [];
+
+  @override
+  void initState() {
+    super.initState();
+    controller = VideoPlayerController.file(widget.file);
+    controller.addListener(_refresh);
+    controller.initialize().then((_) {
+      if (!mounted) return;
+      controller.setVolume(volume);
+      setState(() => ready = true);
+    }).catchError((_) {
+      if (mounted) setState(() => failed = true);
+    });
+  }
+
+  void _refresh() { if (mounted) setState(() {}); }
+
+  Future<void> _toggleFullscreen() async {
+    setState(() => fullscreen = !fullscreen);
+    if (fullscreen) {
+      await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  }
+
+  Future<void> _loadSubtitles() async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['srt'], withData: true);
+    if (picked == null || picked.files.single.bytes == null) return;
+    final content = utf8.decode(picked.files.single.bytes!, allowMalformed: true);
+    final blocks = content.replaceAll('\r', '').split(RegExp(r'\n\s*\n'));
+    final parsed = <Map<String, dynamic>>[];
+    final pattern = RegExp(r'(\d{2}):(\d{2}):(\d{2})[,\.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,\.](\d{3})');
+    for (final block in blocks) {
+      final lines = block.split('\n');
+      final index = lines.indexWhere((line) => pattern.hasMatch(line));
+      if (index < 0) continue;
+      final match = pattern.firstMatch(lines[index]);
+      if (match == null) continue;
+      int ms(int h, int m, int sec, int milli) => ((h * 3600 + m * 60 + sec) * 1000) + milli;
+      parsed.add({
+        'start': ms(int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!), int.parse(match[4]!)),
+        'end': ms(int.parse(match[5]!), int.parse(match[6]!), int.parse(match[7]!), int.parse(match[8]!)),
+        'text': lines.skip(index + 1).join('\n').trim(),
+      });
+    }
+    if (mounted) setState(() => subtitles = parsed);
+  }
+
+  String get currentSubtitle {
+    final now = controller.value.position.inMilliseconds;
+    for (final item in subtitles) {
+      if (now >= (item['start'] as int) && now <= (item['end'] as int)) return item['text'] as String;
+    }
+    return '';
+  }
+
+  String _time(Duration value) {
+    final h = value.inHours;
+    final m = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final sec = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? h.toString() + ':' + m + ':' + sec : m + ':' + sec;
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_refresh);
+    controller.dispose();
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = controller.value;
+    final duration = value.duration;
+    final position = value.position > duration ? duration : value.position;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: fullscreen ? null : AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [IconButton(tooltip: 'Load subtitles', onPressed: _loadSubtitles, icon: const Icon(Icons.subtitles_outlined))],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: failed
+              ? const Text('This video could not be played.', style: TextStyle(color: Colors.white))
+              : !ready
+                  ? const CircularProgressIndicator()
+                  : GestureDetector(
+                      onTap: () => setState(() => controlsVisible = !controlsVisible),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          AspectRatio(aspectRatio: value.aspectRatio > 0 ? value.aspectRatio : 16 / 9, child: VideoPlayer(controller)),
+                          if (currentSubtitle.isNotEmpty)
+                            Positioned(
+                              left: 16, right: 16, bottom: controlsVisible ? 100 : 20,
+                              child: IgnorePointer(
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(6)),
+                                  child: Text(currentSubtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17)),
+                                ),
+                              ),
+                            ),
+                          if (controlsVisible)
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: Colors.black.withValues(alpha: 0.16),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Align(alignment: Alignment.topRight, child: IconButton(color: Colors.white, onPressed: _loadSubtitles, icon: const Icon(Icons.subtitles))),
+                                    IconButton.filled(
+                                      iconSize: 44,
+                                      onPressed: () => value.isPlaying ? controller.pause() : controller.play(),
+                                      icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Text(_time(position), style: const TextStyle(color: Colors.white)),
+                                              Expanded(
+                                                child: Slider(
+                                                  min: 0,
+                                                  max: duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1,
+                                                  value: position.inMilliseconds.clamp(0, duration.inMilliseconds > 0 ? duration.inMilliseconds : 1).toDouble(),
+                                                  onChanged: (v) => controller.seekTo(Duration(milliseconds: v.round())),
+                                                ),
+                                              ),
+                                              Text(_time(duration), style: const TextStyle(color: Colors.white)),
+                                            ],
+                                          ),
+                                          Row(
+                                            children: [
+                                              IconButton(color: Colors.white, onPressed: () {
+                                                final next = volume > 0 ? 0.0 : 1.0;
+                                                setState(() => volume = next);
+                                                controller.setVolume(next);
+                                              }, icon: Icon(volume > 0 ? Icons.volume_up : Icons.volume_off)),
+                                              const Spacer(),
+                                              PopupMenuButton<double>(
+                                                tooltip: 'Playback speed',
+                                                initialValue: playbackSpeed,
+                                                onSelected: (speed) {
+                                                  setState(() => playbackSpeed = speed);
+                                                  controller.setPlaybackSpeed(speed);
+                                                },
+                                                itemBuilder: (_) => [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+                                                    .map((speed) => PopupMenuItem(value: speed, child: Text(speed.toString() + 'x'))
+                                                    ).toList(),
+                                                child: Padding(padding: const EdgeInsets.all(12), child: Text(playbackSpeed.toString() + 'x', style: const TextStyle(color: Colors.white))),
+                                              ),
+                                              IconButton(color: Colors.white, tooltip: 'Fullscreen', onPressed: _toggleFullscreen, icon: Icon(fullscreen ? Icons.fullscreen_exit : Icons.fullscreen)),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+        ),
+      ),
+    );
+  }
+}
+
