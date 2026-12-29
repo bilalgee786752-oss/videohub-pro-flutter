@@ -57,7 +57,12 @@ Future<void> initializeNotifications() async {
 }
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-await initializeNotifications();
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'com.example.videohub_pro.channel.audio',
+    androidNotificationChannelName: 'VideoHub Pro Music',
+    androidNotificationOngoing: true,
+  );
+  await initializeNotifications();
   await Firebase.initializeApp();
   await GoogleSignIn.instance.initialize();
 
