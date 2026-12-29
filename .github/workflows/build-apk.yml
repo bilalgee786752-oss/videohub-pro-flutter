@@ -245,7 +245,27 @@ jobs:
               if end == -1:
                   raise RuntimeError(f"plugins block incomplete: {path}")
               content = content[:end] + "    " + plugin_line + "\n" + content[end:]
-              path.write_text(content)
+              audio_components = """
+              <service
+                  android:name="com.ryanheise.audioservice.AudioService"
+                  android:foregroundServiceType="mediaPlayback"
+                  android:exported="true">
+                  <intent-filter>
+                      <action android:name="android.media.browse.MediaBrowserService" />
+                  </intent-filter>
+              </service>
+              <receiver
+                  android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+                  android:exported="true">
+                  <intent-filter>
+                      <action android:name="android.intent.action.MEDIA_BUTTON" />
+                  </intent-filter>
+              </receiver>
+          """
+          if "com.ryanheise.audioservice.AudioService" not in content:
+              content = content.replace("    </application>", audio_components + "\\n    </application>", 1)
+
+          path.write_text(content)
 
           add_plugin(
               settings,
@@ -387,6 +407,9 @@ jobs:
 
           permissions = """
           <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
