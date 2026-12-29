@@ -5303,27 +5303,27 @@ class MusicPlayerScreen extends StatefulWidget {
 }
 
 class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
-  late final AudioPlayer player;
+  late final ja.AudioPlayer player;
   bool loading = true;
   String? errorMessage;
   bool shuffleEnabled = false;
-  LoopMode loopMode = LoopMode.off;
+  ja.LoopMode loopMode = ja.LoopMode.off;
 
   @override
   void initState() {
     super.initState();
-    player = AudioPlayer();
+    player = ja.AudioPlayer();
     _loadPlaylist();
   }
 
   Future<void> _loadPlaylist() async {
     try {
-      final sources = <AudioSource>[];
+      final sources = <ja.AudioSource>[];
       for (var i = 0; i < widget.files.length; i++) {
         final file = widget.files[i];
         if (!await file.exists()) continue;
         final title = i < widget.titles.length ? widget.titles[i] : file.uri.pathSegments.last;
-        sources.add(AudioSource.file(
+        sources.add(ja.AudioSource.file(
           file.path,
           tag: MediaItem(
             id: file.path,
@@ -5360,9 +5360,9 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
 
   Future<void> _cycleRepeat() async {
     final next = switch (loopMode) {
-      LoopMode.off => LoopMode.all,
-      LoopMode.all => LoopMode.one,
-      LoopMode.one => LoopMode.off,
+      ja.LoopMode.off => ja.LoopMode.all,
+      ja.LoopMode.all => ja.LoopMode.one,
+      ja.LoopMode.one => ja.LoopMode.off,
     };
     await player.setLoopMode(next);
     if (mounted) setState(() => loopMode = next);
@@ -5422,7 +5422,7 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                               size: 112, color: Colors.white),
                         ),
                         const SizedBox(height: 28),
-                        StreamBuilder<SequenceState?>(
+                        StreamBuilder<ja.SequenceState?>(
                           stream: player.sequenceStateStream,
                           builder: (context, snapshot) {
                             final index = snapshot.data?.currentIndex ?? 0;
@@ -5500,8 +5500,8 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                               builder: (context, snapshot) {
                                 final playing = snapshot.data?.playing ?? false;
                                 final processing = snapshot.data?.processingState;
-                                if (processing == ProcessingState.loading ||
-                                    processing == ProcessingState.buffering) {
+                                if (processing == ja.ProcessingState.loading ||
+                                    processing == ja.ProcessingState.buffering) {
                                   return const Padding(
                                     padding: EdgeInsets.all(12),
                                     child: SizedBox(
@@ -5531,10 +5531,10 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                             IconButton(
                               tooltip: 'Repeat',
                               onPressed: _cycleRepeat,
-                              color: loopMode == LoopMode.off
+                              color: loopMode == ja.LoopMode.off
                                   ? null
                                   : Theme.of(context).colorScheme.primary,
-                              icon: Icon(loopMode == LoopMode.one
+                              icon: Icon(loopMode == ja.LoopMode.one
                                   ? Icons.repeat_one
                                   : Icons.repeat),
                             ),
