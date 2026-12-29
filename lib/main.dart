@@ -5412,11 +5412,28 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                           ),
                                           Row(
                                             children: [
-                                              IconButton(color: Colors.white, onPressed: () {
-                                                final next = volume > 0 ? 0.0 : 1.0;
-                                                setState(() => volume = next);
-                                                controller.setVolume(next);
-                                              }, icon: Icon(volume > 0 ? Icons.volume_up : Icons.volume_off)),
+                                              IconButton(
+                                                color: Colors.white,
+                                                tooltip: volume > 0 ? 'Mute' : 'Unmute',
+                                                onPressed: () {
+                                                  final next = volume > 0 ? 0.0 : 1.0;
+                                                  setState(() => volume = next);
+                                                  controller.setVolume(next);
+                                                },
+                                                icon: Icon(volume > 0 ? Icons.volume_up : Icons.volume_off),
+                                              ),
+                                              SizedBox(
+                                                width: 92,
+                                                child: Slider(
+                                                  min: 0,
+                                                  max: 1,
+                                                  value: volume.clamp(0.0, 1.0),
+                                                  onChanged: (next) {
+                                                    setState(() => volume = next);
+                                                    controller.setVolume(next);
+                                                  },
+                                                ),
+                                              ),
                                               const Spacer(),
                                               PopupMenuButton<double>(
                                                 tooltip: 'Playback speed',
