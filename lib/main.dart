@@ -823,7 +823,12 @@ Future<void> _setAutoPlayEnabled(bool value) async {
   Future<void> _openDownload(DownloadItem item) async {
     if (item.status != 'Completed') return;
     if (item.kind == 'Audio') {
-      await OpenFilex.open(item.path);
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => MusicPlayerScreen(
+          files: [File(item.path)],
+          titles: [item.name],
+        ),
+      ));
     } else {
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => VideoPlayerScreen(file: File(item.path), title: item.name),
@@ -2503,6 +2508,14 @@ class _DownloadsTabState extends State<DownloadsTab>
         await Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => VideoPlayerScreen(file: restored, title: item['name'] as String),
         ));
+      } else if (item['category'] == 'Audio') {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => MusicPlayerScreen(
+            files: [restored],
+            titles: [item['name'] as String],
+            temporaryPreview: true,
+          ),
+        ));
       } else {
         await OpenFilex.open(restored.path);
       }
@@ -3729,7 +3742,12 @@ class _LibraryTabState extends State<LibraryTab> {
         builder: (_) => VideoPlayerScreen(file: file, title: asset.title ?? 'Video'),
       ));
     } else {
-      await OpenFilex.open(file.path);
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => MusicPlayerScreen(
+          files: [file],
+          titles: [asset.title ?? 'Audio'],
+        ),
+      ));
     }
   }
 
@@ -3739,7 +3757,12 @@ class _LibraryTabState extends State<LibraryTab> {
         builder: (_) => VideoPlayerScreen(file: File(item.path), title: item.name),
       ));
     } else {
-      await OpenFilex.open(item.path);
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => MusicPlayerScreen(
+          files: [File(item.path)],
+          titles: [item.name],
+        ),
+      ));
     }
   }
 
@@ -5260,6 +5283,277 @@ Wrap(
   }
 }
 
+
+class MusicPlayerScreen extends StatefulWidget {
+  const MusicPlayerScreen({
+    super.key,
+    required this.files,
+    required this.titles,
+    this.initialIndex = 0,
+    this.temporaryPreview = false,
+  });
+
+  final List<File> files;
+  final List<String> titles;
+  final int initialIndex;
+  final bool temporaryPreview;
+
+  @override
+  State<MusicPlayerScreen> createState() => _MusicPlayerScreenState();
+}
+
+class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
+  late final AudioPlayer player;
+  bool loading = true;
+  String? errorMessage;
+  bool shuffleEnabled = false;
+  LoopMode loopMode = LoopMode.off;
+
+  @override
+  void initState() {
+    super.initState();
+    player = AudioPlayer();
+    _loadPlaylist();
+  }
+
+  Future<void> _loadPlaylist() async {
+    try {
+      final sources = <AudioSource>[];
+      for (var i = 0; i < widget.files.length; i++) {
+        final file = widget.files[i];
+        if (!await file.exists()) continue;
+        final title = i < widget.titles.length ? widget.titles[i] : file.uri.pathSegments.last;
+        sources.add(AudioSource.file(
+          file.path,
+          tag: MediaItem(
+            id: file.path,
+            title: title,
+            album: 'VideoHub Pro',
+          ),
+        ));
+      }
+      if (sources.isEmpty) {
+        throw Exception('Audio file is not available.');
+      }
+      await player.setAudioSources(
+        sources,
+        initialIndex: widget.initialIndex.clamp(0, sources.length - 1),
+      );
+      await player.setLoopMode(loopMode);
+      if (!mounted) return;
+      setState(() => loading = false);
+      unawaited(player.play());
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        errorMessage = 'Could not play this audio: $error';
+      });
+    }
+  }
+
+  Future<void> _toggleShuffle() async {
+    final value = !shuffleEnabled;
+    await player.setShuffleModeEnabled(value);
+    if (mounted) setState(() => shuffleEnabled = value);
+  }
+
+  Future<void> _cycleRepeat() async {
+    final next = switch (loopMode) {
+      LoopMode.off => LoopMode.all,
+      LoopMode.all => LoopMode.one,
+      LoopMode.one => LoopMode.off,
+    };
+    await player.setLoopMode(next);
+    if (mounted) setState(() => loopMode = next);
+  }
+
+  String _time(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = value.inHours;
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
+  }
+
+  Future<void> _disposePlayer() async {
+    await player.dispose();
+    if (widget.temporaryPreview) {
+      for (final file in widget.files) {
+        try {
+          if (await file.exists()) await file.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_disposePlayer());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.titles.isNotEmpty ? widget.titles.first : 'Now Playing';
+    return Scaffold(
+      appBar: AppBar(title: const Text('Music Player')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : errorMessage != null
+                  ? Center(child: Text(errorMessage!, textAlign: TextAlign.center))
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 220,
+                          height: 220,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(28),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF25213F), Color(0xFF6558E8)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                          child: const Icon(Icons.music_note_rounded,
+                              size: 112, color: Colors.white),
+                        ),
+                        const SizedBox(height: 28),
+                        StreamBuilder<SequenceState?>(
+                          stream: player.sequenceStateStream,
+                          builder: (context, snapshot) {
+                            final index = snapshot.data?.currentIndex ?? 0;
+                            final currentTitle = index < widget.titles.length
+                                ? widget.titles[index]
+                                : title;
+                            return Text(
+                              currentTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 24),
+                        StreamBuilder<Duration>(
+                          stream: player.positionStream,
+                          builder: (context, positionSnapshot) {
+                            final position = positionSnapshot.data ?? Duration.zero;
+                            return StreamBuilder<Duration?>(
+                              stream: player.durationStream,
+                              builder: (context, durationSnapshot) {
+                                final duration = durationSnapshot.data ?? Duration.zero;
+                                final max = duration.inMilliseconds > 0
+                                    ? duration.inMilliseconds.toDouble()
+                                    : 1.0;
+                                final value = position.inMilliseconds
+                                    .toDouble()
+                                    .clamp(0.0, max);
+                                return Column(
+                                  children: [
+                                    Slider(
+                                      value: value,
+                                      max: max,
+                                      onChanged: duration == Duration.zero
+                                          ? null
+                                          : (v) => player.seek(
+                                              Duration(milliseconds: v.round())),
+                                    ),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(_time(position)),
+                                        Text(_time(duration)),
+                                      ],
+                                    ),
+                                  ],
+                                );
+                              },
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              tooltip: 'Shuffle',
+                              onPressed: _toggleShuffle,
+                              color: shuffleEnabled
+                                  ? Theme.of(context).colorScheme.primary
+                                  : null,
+                              icon: const Icon(Icons.shuffle),
+                            ),
+                            IconButton(
+                              tooltip: 'Previous',
+                              onPressed: widget.files.length > 1
+                                  ? player.seekToPrevious
+                                  : null,
+                              icon: const Icon(Icons.skip_previous_rounded, size: 38),
+                            ),
+                            StreamBuilder<PlayerState>(
+                              stream: player.playerStateStream,
+                              builder: (context, snapshot) {
+                                final playing = snapshot.data?.playing ?? false;
+                                final processing = snapshot.data?.processingState;
+                                if (processing == ProcessingState.loading ||
+                                    processing == ProcessingState.buffering) {
+                                  return const Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: SizedBox(
+                                      width: 30,
+                                      height: 30,
+                                      child: CircularProgressIndicator(strokeWidth: 3),
+                                    ),
+                                  );
+                                }
+                                return IconButton.filled(
+                                  tooltip: playing ? 'Pause' : 'Play',
+                                  iconSize: 42,
+                                  onPressed: playing ? player.pause : player.play,
+                                  icon: Icon(playing
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded),
+                                );
+                              },
+                            ),
+                            IconButton(
+                              tooltip: 'Next',
+                              onPressed: widget.files.length > 1
+                                  ? player.seekToNext
+                                  : null,
+                              icon: const Icon(Icons.skip_next_rounded, size: 38),
+                            ),
+                            IconButton(
+                              tooltip: 'Repeat',
+                              onPressed: _cycleRepeat,
+                              color: loopMode == LoopMode.off
+                                  ? null
+                                  : Theme.of(context).colorScheme.primary,
+                              icon: Icon(loopMode == LoopMode.one
+                                  ? Icons.repeat_one
+                                  : Icons.repeat),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          widget.files.length > 1
+                              ? 'Playlist • ${widget.files.length} tracks'
+                              : 'VideoHub Pro • Local audio',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+        ),
+      ),
+    );
+  }
+}
 
 class VideoPlayerScreen extends StatefulWidget {
   const VideoPlayerScreen({super.key, required this.file, required this.title});
