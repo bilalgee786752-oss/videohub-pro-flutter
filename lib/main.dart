@@ -3582,6 +3582,8 @@ class _LibraryTabState extends State<LibraryTab> {
   int mediaTab = 0;
   String librarySearch = '';
   bool newestFirst = true;
+  bool selectingAudio = false;
+  final Set<String> selectedAudioIds = <String>{};
 
   bool loading = false;
   bool permissionDenied = false;
@@ -3727,6 +3729,35 @@ class _LibraryTabState extends State<LibraryTab> {
     }
   }
 
+
+  Future<void> _playAudioAssets(List<AssetEntity> assets) async {
+    final files = <File>[];
+    final titles = <String>[];
+    for (final asset in assets) {
+      final file = await asset.file;
+      if (file == null) continue;
+      files.add(file);
+      titles.add(asset.title ?? 'Audio');
+    }
+    if (!mounted) return;
+    if (files.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No playable audio files were found.')),
+      );
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => MusicPlayerScreen(files: files, titles: titles),
+    ));
+  }
+
+  void _toggleAudioSelection(AssetEntity asset) {
+    setState(() {
+      if (!selectedAudioIds.add(asset.id)) {
+        selectedAudioIds.remove(asset.id);
+      }
+    });
+  }
 
   Future<void> _openDeviceAsset(AssetEntity asset) async {
     final file = await asset.file;
@@ -3876,6 +3907,43 @@ final hasMoreDeviceItems =
             ),
           ),
         const SizedBox(height: 8),
+        if (mediaTab == 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      selectingAudio = !selectingAudio;
+                      if (!selectingAudio) selectedAudioIds.clear();
+                    });
+                  },
+                  icon: Icon(selectingAudio ? Icons.close : Icons.checklist),
+                  label: Text(selectingAudio ? 'Cancel selection' : 'Select tracks'),
+                ),
+                const Spacer(),
+                if (selectingAudio)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text('${selectedAudioIds.length} selected'),
+                  ),
+                FilledButton.icon(
+                  onPressed: selectingAudio
+                      ? (selectedAudioIds.isEmpty
+                          ? null
+                          : () => _playAudioAssets(deviceItems
+                              .where((asset) => selectedAudioIds.contains(asset.id))
+                              .toList()))
+                      : (deviceItems.isEmpty
+                          ? null
+                          : () => _playAudioAssets(deviceItems)),
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(selectingAudio ? 'Play selected' : 'Play all'),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: Builder(
             builder: (context) {
@@ -3950,7 +4018,13 @@ final hasMoreDeviceItems =
                   final asset = deviceItems[index];
                   return _DeviceMediaTile(
                     asset: asset,
-                    onTap: () => _openDeviceAsset(asset),
+                    onTap: () => selectingAudio && mediaTab == 1
+                        ? _toggleAudioSelection(asset)
+                        : _openDeviceAsset(asset),
+                    isSelected: selectedAudioIds.contains(asset.id),
+                    onSelect: mediaTab == 1 && selectingAudio
+                        ? () => _toggleAudioSelection(asset)
+                        : null,
                   );
                 },
               );
@@ -3997,10 +4071,14 @@ final hasMoreDeviceItems =
   const _DeviceMediaTile({
     required this.asset,
     required this.onTap,
+    this.isSelected = false,
+    this.onSelect,
   });
 
   final AssetEntity asset;
   final VoidCallback onTap;
+  final bool isSelected;
+  final VoidCallback? onSelect;
 
   String _duration(int seconds) {
     final d = Duration(seconds: seconds);
@@ -4054,7 +4132,12 @@ final hasMoreDeviceItems =
               ? 'Video • ${_duration(asset.duration)}'
               : 'Audio • ${_duration(asset.duration)}',
         ),
-        trailing: const Icon(Icons.play_arrow),
+        trailing: onSelect != null
+            ? Checkbox(
+                value: isSelected,
+                onChanged: (_) => onSelect!(),
+              )
+            : const Icon(Icons.play_arrow),
         onTap: onTap,
       ),
     );
