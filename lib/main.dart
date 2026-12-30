@@ -5435,6 +5435,65 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
     }
   }
 
+  void _showQueue() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * 0.65,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Playing queue',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                    Text('${widget.files.length} tracks'),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: StreamBuilder<ja.SequenceState?>(
+                  stream: player.sequenceStateStream,
+                  builder: (context, snapshot) {
+                    final currentIndex = snapshot.data?.currentIndex ?? 0;
+                    return ListView.builder(
+                      itemCount: widget.files.length,
+                      itemBuilder: (context, index) {
+                        final trackTitle = index < widget.titles.length
+                            ? widget.titles[index]
+                            : widget.files[index].uri.pathSegments.last;
+                        final isCurrent = index == currentIndex;
+                        return ListTile(
+                          leading: Icon(
+                            isCurrent ? Icons.equalizer : Icons.music_note,
+                            color: isCurrent ? Theme.of(context).colorScheme.primary : null,
+                          ),
+                          title: Text(trackTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: isCurrent ? const Text('Now playing') : null,
+                          trailing: isCurrent ? const Icon(Icons.volume_up) : null,
+                          onTap: () {
+                            player.seek(Duration.zero, index: index);
+                            Navigator.of(sheetContext).pop();
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _toggleShuffle() async {
     final value = !shuffleEnabled;
     await player.setShuffleModeEnabled(value);
@@ -5479,7 +5538,17 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
   Widget build(BuildContext context) {
     final title = widget.titles.isNotEmpty ? widget.titles.first : 'Now Playing';
     return Scaffold(
-      appBar: AppBar(title: const Text('Music Player')),
+      appBar: AppBar(
+        title: const Text('Music Player'),
+        actions: [
+          if (widget.files.length > 1)
+            IconButton(
+              tooltip: 'Show playing queue',
+              onPressed: _showQueue,
+              icon: const Icon(Icons.queue_music),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
