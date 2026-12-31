@@ -6109,11 +6109,17 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        Text(
-                          widget.files.length > 1
-                              ? 'Playlist • ${widget.files.length} tracks'
-                              : 'VideoHub Pro • Local audio',
-                          style: Theme.of(context).textTheme.bodySmall,
+                        StreamBuilder<ja.SequenceState?>(
+                          stream: player.sequenceStateStream,
+                          builder: (context, snapshot) {
+                            final currentIndex = snapshot.data?.currentIndex ?? 0;
+                            return Text(
+                              widget.files.length > 1
+                                  ? 'Track ${currentIndex + 1} of ${widget.files.length} • Playlist'
+                                  : 'VideoHub Pro • Local audio',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            );
+                          },
                         ),
                       ],
                     ),
