@@ -3678,6 +3678,52 @@ class _LibraryTabState extends State<LibraryTab> {
     );
   }
 
+  Future<void> _addSelectedTracksToPlaylist() async {
+    if (selectedAudioIds.isEmpty || savedAudioPlaylists.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Create a playlist first, or select audio tracks.')),
+      );
+      return;
+    }
+    final chosen = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Add tracks to playlist'),
+        children: savedAudioPlaylists.map((playlist) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(dialogContext, playlist),
+          child: Text(playlist['name'] as String? ?? 'Playlist'),
+        )).toList(),
+      ),
+    );
+    if (chosen == null) return;
+    final additions = <Map<String, String>>[];
+    for (final asset in audios.where((item) => selectedAudioIds.contains(item.id))) {
+      final file = await asset.file;
+      if (file != null) additions.add({'path': file.path, 'title': asset.title ?? 'Audio'});
+    }
+    if (!mounted || additions.isEmpty) return;
+    final updated = savedAudioPlaylists.map((item) {
+      if (item['id'] != chosen['id']) return item;
+      final existing = (item['tracks'] as List? ?? [])
+          .whereType<Map>()
+          .map((track) => Map<String, dynamic>.from(track))
+          .toList();
+      final paths = existing.map((track) => track['path']).toSet();
+      existing.addAll(additions.where((track) => !paths.contains(track['path'])));
+      return <String, dynamic>{...item, 'tracks': existing};
+    }).toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('savedAudioPlaylists', jsonEncode(updated));
+    setState(() {
+      savedAudioPlaylists = updated;
+      selectedAudioIds.clear();
+      selectingAudio = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Selected tracks added to playlist.')),
+    );
+  }
+
   Future<void> _openSavedPlaylist(Map<String, dynamic> playlist) async {
     final rawTracks = playlist['tracks'];
     if (rawTracks is! List) return;
@@ -4160,6 +4206,12 @@ final hasMoreDeviceItems =
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Text('${selectedAudioIds.length} selected'),
+                  ),
+                if (selectingAudio && savedAudioPlaylists.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Add selected tracks to playlist',
+                    onPressed: selectedAudioIds.isEmpty ? null : _addSelectedTracksToPlaylist,
+                    icon: const Icon(Icons.playlist_add_check),
                   ),
                 FilledButton.icon(
                   onPressed: selectingAudio
