@@ -3755,6 +3755,18 @@ class _LibraryTabState extends State<LibraryTab> {
         .whereType<Map>()
         .map((track) => Map<String, dynamic>.from(track))
         .toList();
+
+    Future<void> saveTracks() async {
+      final updated = savedAudioPlaylists.map((item) {
+        if (item['id'] != playlist['id']) return item;
+        return <String, dynamic>{...item, 'tracks': tracks};
+      }).toList();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('savedAudioPlaylists', jsonEncode(updated));
+      if (!mounted) return;
+      setState(() => savedAudioPlaylists = updated);
+    }
+
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -3764,29 +3776,36 @@ class _LibraryTabState extends State<LibraryTab> {
             width: double.maxFinite,
             child: tracks.isEmpty
                 ? const Text('This playlist has no tracks.')
-                : ListView.builder(
+                : ReorderableListView.builder(
                     shrinkWrap: true,
+                    buildDefaultDragHandles: false,
                     itemCount: tracks.length,
+                    onReorder: (oldIndex, newIndex) async {
+                      if (newIndex > oldIndex) newIndex -= 1;
+                      final track = tracks.removeAt(oldIndex);
+                      tracks.insert(newIndex, track);
+                      setDialogState(() {});
+                      await saveTracks();
+                    },
                     itemBuilder: (context, index) {
                       final track = tracks[index];
                       return ListTile(
+                        key: ValueKey('${track['path'] ?? track['title'] ?? index}'),
                         dense: true,
                         title: Text(track['title'] as String? ?? 'Audio',
                             maxLines: 1, overflow: TextOverflow.ellipsis),
+                        leading: ReorderableDragStartListener(
+                          index: index,
+                          child: const Icon(Icons.drag_handle),
+                        ),
                         trailing: IconButton(
                           tooltip: 'Remove track',
                           icon: const Icon(Icons.remove_circle_outline),
                           onPressed: () async {
                             final removed = tracks.removeAt(index);
-                            final updated = savedAudioPlaylists.map((item) {
-                              if (item['id'] != playlist['id']) return item;
-                              return <String, dynamic>{...item, 'tracks': tracks};
-                            }).toList();
-                            final prefs = await SharedPreferences.getInstance();
-                            await prefs.setString('savedAudioPlaylists', jsonEncode(updated));
-                            if (!mounted) return;
-                            setState(() => savedAudioPlaylists = updated);
                             setDialogState(() {});
+                            await saveTracks();
+                            if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text('${removed['title'] ?? 'Track'} removed.')),
                             );
