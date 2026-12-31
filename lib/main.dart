@@ -5856,6 +5856,66 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
     }
   }
 
+  Future<void> _showTrackInfo() async {
+    final index = player.currentIndex ?? 0;
+    if (index < 0 || index >= widget.files.length) return;
+    final file = widget.files[index];
+    final title = index < widget.titles.length
+        ? widget.titles[index]
+        : file.uri.pathSegments.last;
+    String fileSize = 'Unavailable';
+    String modified = 'Unavailable';
+    try {
+      final stat = await file.stat();
+      fileSize = stat.size < 1024 * 1024
+          ? '${(stat.size / 1024).toStringAsFixed(1)} KB'
+          : '${(stat.size / (1024 * 1024)).toStringAsFixed(2)} MB';
+      modified = stat.modified.toLocal().toString();
+    } catch (_) {}
+    if (!mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Track information',
+                  style: Theme.of(sheetContext).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              Text(title, style: Theme.of(sheetContext).textTheme.titleMedium),
+              const SizedBox(height: 12),
+              _infoRow('File name', file.uri.pathSegments.last),
+              _infoRow('File size', fileSize),
+              _infoRow('Location', file.parent.path),
+              _infoRow('Last modified', modified),
+              _infoRow('Duration', player.duration == null
+                  ? 'Unavailable'
+                  : _time(player.duration!)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _infoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 104, child: Text(label,
+              style: const TextStyle(fontWeight: FontWeight.w600))),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
   void _showQueue() {
     showModalBottomSheet<void>(
       context: context,
@@ -6046,6 +6106,11 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
       appBar: AppBar(
         title: const Text('Music Player'),
         actions: [
+          IconButton(
+            tooltip: 'Track information',
+            onPressed: loading || errorMessage != null ? null : _showTrackInfo,
+            icon: const Icon(Icons.info_outline),
+          ),
           PopupMenuButton<int>(
             tooltip: sleepTimerMinutes == null
                 ? 'Sleep timer'
