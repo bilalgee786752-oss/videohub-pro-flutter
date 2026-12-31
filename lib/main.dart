@@ -3894,65 +3894,88 @@ class _LibraryTabState extends State<LibraryTab> {
   }
 
   void _showSavedPlaylists() {
+    var searchQuery = '';
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.of(sheetContext).size.height * 0.65,
-          child: Column(
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('My audio playlists',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final filteredPlaylists = savedAudioPlaylists.where((playlist) {
+            final name = (playlist['name'] as String? ?? 'Playlist').toLowerCase();
+            return name.contains(searchQuery.toLowerCase());
+          }).toList();
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(sheetContext).size.height * 0.65,
+              child: Column(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('My audio playlists',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      onChanged: (value) => setSheetState(() => searchQuery = value.trim()),
+                      decoration: const InputDecoration(
+                        hintText: 'Search playlists',
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: playlistsLoading
+                        ? const Center(child: CircularProgressIndicator())
+                        : savedAudioPlaylists.isEmpty
+                            ? const Center(child: Text('No saved playlists yet.'))
+                            : filteredPlaylists.isEmpty
+                                ? const Center(child: Text('No matching playlists found.'))
+                                : ListView.builder(
+                                    itemCount: filteredPlaylists.length,
+                                    itemBuilder: (context, index) {
+                                      final playlist = filteredPlaylists[index];
+                                      final tracks = playlist['tracks'] as List? ?? [];
+                                      return ListTile(
+                                        leading: const CircleAvatar(child: Icon(Icons.queue_music)),
+                                        title: Text(playlist['name'] as String? ?? 'Playlist'),
+                                        subtitle: Text('${tracks.length} tracks'),
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              tooltip: 'Edit playlist tracks',
+                                              icon: const Icon(Icons.queue_music),
+                                              onPressed: () => _editSavedPlaylistTracks(playlist),
+                                            ),
+                                            IconButton(
+                                              tooltip: 'Rename playlist',
+                                              icon: const Icon(Icons.edit_outlined),
+                                              onPressed: () => _renameSavedPlaylist(playlist),
+                                            ),
+                                            IconButton(
+                                              tooltip: 'Delete playlist',
+                                              icon: const Icon(Icons.delete_outline),
+                                              onPressed: () => _deleteSavedPlaylist(playlist),
+                                            ),
+                                          ],
+                                        ),
+                                        onTap: () {
+                                          Navigator.of(sheetContext).pop();
+                                          _openSavedPlaylist(playlist);
+                                        },
+                                      );
+                                    },
+                                  ),
+                  ),
+                ],
               ),
-              const Divider(height: 1),
-              Expanded(
-                child: playlistsLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : savedAudioPlaylists.isEmpty
-                        ? const Center(child: Text('No saved playlists yet.'))
-                        : ListView.builder(
-                            itemCount: savedAudioPlaylists.length,
-                            itemBuilder: (context, index) {
-                              final playlist = savedAudioPlaylists[index];
-                              final tracks = playlist['tracks'] as List? ?? [];
-                              return ListTile(
-                                leading: const CircleAvatar(child: Icon(Icons.queue_music)),
-                                title: Text(playlist['name'] as String? ?? 'Playlist'),
-                                subtitle: Text('${tracks.length} tracks'),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      tooltip: 'Edit playlist tracks',
-                                      icon: const Icon(Icons.queue_music),
-                                      onPressed: () => _editSavedPlaylistTracks(playlist),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Rename playlist',
-                                      icon: const Icon(Icons.edit_outlined),
-                                      onPressed: () => _renameSavedPlaylist(playlist),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Delete playlist',
-                                      icon: const Icon(Icons.delete_outline),
-                                      onPressed: () => _deleteSavedPlaylist(playlist),
-                                    ),
-                                  ],
-                                ),
-                                onTap: () {
-                                  Navigator.of(sheetContext).pop();
-                                  _openSavedPlaylist(playlist);
-                                },
-                              );
-                            },
-                          ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
