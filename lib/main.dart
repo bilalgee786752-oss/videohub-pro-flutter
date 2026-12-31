@@ -3584,6 +3584,9 @@ class _LibraryTabState extends State<LibraryTab> {
   bool newestFirst = true;
   bool selectingAudio = false;
   final Set<String> selectedAudioIds = <String>{};
+  List<Map<String, dynamic>> savedAudioPlaylists = <Map<String, dynamic>>[];
+  bool playlistsLoading = true;
+
 
   bool loading = false;
   bool permissionDenied = false;
@@ -3605,7 +3608,158 @@ class _LibraryTabState extends State<LibraryTab> {
   @override
   void initState() {
     super.initState();
+    _loadSavedAudioPlaylists();
     _scanDevice();
+  }
+
+  Future<void> _loadSavedAudioPlaylists() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('savedAudioPlaylists');
+    final decoded = raw == null ? <dynamic>[] : jsonDecode(raw) as List<dynamic>;
+    if (!mounted) return;
+    setState(() {
+      savedAudioPlaylists = decoded
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      playlistsLoading = false;
+    });
+  }
+
+  Future<void> _saveAudioPlaylist(List<AssetEntity> assets) async {
+    final tracks = <Map<String, String>>[];
+    for (final asset in assets) {
+      final file = await asset.file;
+      if (file != null) {
+        tracks.add({'path': file.path, 'title': asset.title ?? 'Audio'});
+      }
+    }
+    if (!mounted || tracks.isEmpty) return;
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Save playlist'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 50,
+          decoration: const InputDecoration(labelText: 'Playlist name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty) return;
+    final playlist = <String, dynamic>{
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'name': name.trim(),
+      'tracks': tracks,
+    };
+    final updated = [...savedAudioPlaylists, playlist];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('savedAudioPlaylists', jsonEncode(updated));
+    if (!mounted) return;
+    setState(() => savedAudioPlaylists = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Playlist "${name.trim()}" saved.')),
+    );
+  }
+
+  Future<void> _openSavedPlaylist(Map<String, dynamic> playlist) async {
+    final rawTracks = playlist['tracks'];
+    if (rawTracks is! List) return;
+    final files = <File>[];
+    final titles = <String>[];
+    for (final raw in rawTracks) {
+      if (raw is! Map) continue;
+      final path = raw['path'];
+      if (path is! String) continue;
+      final file = File(path);
+      if (!await file.exists()) continue;
+      files.add(file);
+      titles.add(raw['title'] as String? ?? 'Audio');
+    }
+    if (!mounted) return;
+    if (files.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No available tracks in this playlist.')),
+      );
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => MusicPlayerScreen(files: files, titles: titles),
+    ));
+  }
+
+  Future<void> _deleteSavedPlaylist(Map<String, dynamic> playlist) async {
+    final updated = savedAudioPlaylists
+        .where((item) => item['id'] != playlist['id'])
+        .toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('savedAudioPlaylists', jsonEncode(updated));
+    if (mounted) setState(() => savedAudioPlaylists = updated);
+  }
+
+  void _showSavedPlaylists() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * 0.65,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('My audio playlists',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: playlistsLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : savedAudioPlaylists.isEmpty
+                        ? const Center(child: Text('No saved playlists yet.'))
+                        : ListView.builder(
+                            itemCount: savedAudioPlaylists.length,
+                            itemBuilder: (context, index) {
+                              final playlist = savedAudioPlaylists[index];
+                              final tracks = playlist['tracks'] as List? ?? [];
+                              return ListTile(
+                                leading: const CircleAvatar(child: Icon(Icons.queue_music)),
+                                title: Text(playlist['name'] as String? ?? 'Playlist'),
+                                subtitle: Text('${tracks.length} tracks'),
+                                trailing: IconButton(
+                                  tooltip: 'Delete playlist',
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () => _deleteSavedPlaylist(playlist),
+                                ),
+                                onTap: () {
+                                  Navigator.of(sheetContext).pop();
+                                  _openSavedPlaylist(playlist);
+                                },
+                              );
+                            },
+                          ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _scanDevice() async {
@@ -3921,6 +4075,17 @@ final hasMoreDeviceItems =
                   },
                   icon: Icon(selectingAudio ? Icons.close : Icons.checklist),
                   label: Text(selectingAudio ? 'Cancel selection' : 'Select tracks'),
+                ),
+                if (deviceItems.isNotEmpty && !selectingAudio)
+                  IconButton(
+                    tooltip: 'Save current tracks as playlist',
+                    onPressed: () => _saveAudioPlaylist(deviceItems),
+                    icon: const Icon(Icons.playlist_add),
+                  ),
+                IconButton(
+                  tooltip: 'My saved playlists',
+                  onPressed: _showSavedPlaylists,
+                  icon: const Icon(Icons.library_music_outlined),
                 ),
                 const Spacer(),
                 if (selectingAudio)
