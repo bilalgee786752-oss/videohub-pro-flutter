@@ -5807,6 +5807,7 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
   String? errorMessage;
   bool shuffleEnabled = false;
   ja.LoopMode loopMode = ja.LoopMode.off;
+  double playbackSpeed = 1.0;
 
   @override
   void initState() {
@@ -5910,6 +5911,11 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
     );
   }
 
+  Future<void> _setPlaybackSpeed(double speed) async {
+    await player.setSpeed(speed);
+    if (mounted) setState(() => playbackSpeed = speed);
+  }
+
   Future<void> _toggleShuffle() async {
     final value = !shuffleEnabled;
     await player.setShuffleModeEnabled(value);
@@ -5957,6 +5963,31 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
       appBar: AppBar(
         title: const Text('Music Player'),
         actions: [
+          PopupMenuButton<double>(
+            tooltip: 'Playback speed',
+            initialValue: playbackSpeed,
+            onSelected: _setPlaybackSpeed,
+            itemBuilder: (context) => [
+              for (final speed in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
+                PopupMenuItem<double>(
+                  value: speed,
+                  child: Row(
+                    children: [
+                      if (playbackSpeed == speed)
+                        const Icon(Icons.check, size: 18)
+                      else
+                        const SizedBox(width: 18),
+                      const SizedBox(width: 8),
+                      Text('${speed}x'),
+                    ],
+                  ),
+                ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Center(child: Text('${playbackSpeed}x')),
+            ),
+          ),
           if (widget.files.length > 1)
             IconButton(
               tooltip: 'Show playing queue',
