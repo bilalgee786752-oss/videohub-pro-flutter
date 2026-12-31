@@ -5962,6 +5962,17 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
     });
   }
 
+  void _seekBy(Duration offset) {
+    final duration = player.duration;
+    final target = player.position + offset;
+    final bounded = target < Duration.zero
+        ? Duration.zero
+        : duration != null && target > duration
+            ? duration
+            : target;
+    player.seek(bounded);
+  }
+
   Future<void> _setPlayerVolume(double volume) async {
     await player.setVolume(volume);
     if (mounted) setState(() => playerVolume = volume);
@@ -6159,6 +6170,22 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                               },
                             );
                           },
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              tooltip: 'Rewind 10 seconds',
+                              onPressed: () => _seekBy(const Duration(seconds: -10)),
+                              icon: const Icon(Icons.replay_10),
+                            ),
+                            const Text('10 sec'),
+                            IconButton(
+                              tooltip: 'Forward 10 seconds',
+                              onPressed: () => _seekBy(const Duration(seconds: 10)),
+                              icon: const Icon(Icons.forward_10),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         Row(
