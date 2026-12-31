@@ -3826,6 +3826,28 @@ class _LibraryTabState extends State<LibraryTab> {
     );
   }
 
+  Future<void> _duplicateSavedPlaylist(Map<String, dynamic> playlist) async {
+    final sourceTracks = playlist['tracks'] as List? ?? [];
+    final copiedTracks = sourceTracks
+        .whereType<Map>()
+        .map((track) => Map<String, dynamic>.from(track))
+        .toList();
+    final originalName = playlist['name'] as String? ?? 'Playlist';
+    final copy = <String, dynamic>{
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'name': 'Copy of $originalName',
+      'tracks': copiedTracks,
+    };
+    final updated = [...savedAudioPlaylists, copy];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('savedAudioPlaylists', jsonEncode(updated));
+    if (!mounted) return;
+    setState(() => savedAudioPlaylists = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"Copy of $originalName" created.')),
+    );
+  }
+
   Future<void> _renameSavedPlaylist(Map<String, dynamic> playlist) async {
     final controller = TextEditingController(
       text: playlist['name'] as String? ?? 'Playlist',
@@ -3950,6 +3972,11 @@ class _LibraryTabState extends State<LibraryTab> {
                                               tooltip: 'Edit playlist tracks',
                                               icon: const Icon(Icons.queue_music),
                                               onPressed: () => _editSavedPlaylistTracks(playlist),
+                                            ),
+                                            IconButton(
+                                              tooltip: 'Duplicate playlist',
+                                              icon: const Icon(Icons.copy_outlined),
+                                              onPressed: () => _duplicateSavedPlaylist(playlist),
                                             ),
                                             IconButton(
                                               tooltip: 'Rename playlist',
