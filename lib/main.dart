@@ -5808,6 +5808,7 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
   bool shuffleEnabled = false;
   ja.LoopMode loopMode = ja.LoopMode.off;
   double playbackSpeed = 1.0;
+  double playerVolume = 1.0;
   Timer? sleepTimer;
   int? sleepTimerMinutes;
 
@@ -5959,6 +5960,11 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
       await player.pause();
       if (mounted) setState(() => sleepTimerMinutes = null);
     });
+  }
+
+  Future<void> _setPlayerVolume(double volume) async {
+    await player.setVolume(volume);
+    if (mounted) setState(() => playerVolume = volume);
   }
 
   Future<void> _setPlaybackSpeed(double speed) async {
@@ -6216,6 +6222,25 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                                   ? Icons.repeat_one
                                   : Icons.repeat),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        Row(
+                          children: [
+                            Icon(
+                              playerVolume == 0 ? Icons.volume_off : Icons.volume_down,
+                              size: 20,
+                            ),
+                            Expanded(
+                              child: Slider(
+                                value: playerVolume,
+                                min: 0,
+                                max: 1,
+                                divisions: 20,
+                                onChanged: _setPlayerVolume,
+                              ),
+                            ),
+                            const Icon(Icons.volume_up, size: 20),
                           ],
                         ),
                         const SizedBox(height: 18),
