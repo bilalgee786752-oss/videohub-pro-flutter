@@ -3704,7 +3704,65 @@ class _LibraryTabState extends State<LibraryTab> {
     ));
   }
 
+  Future<void> _renameSavedPlaylist(Map<String, dynamic> playlist) async {
+    final controller = TextEditingController(
+      text: playlist['name'] as String? ?? 'Playlist',
+    );
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename playlist'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 50,
+          decoration: const InputDecoration(labelText: 'Playlist name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty) return;
+    final updated = savedAudioPlaylists.map((item) {
+      if (item['id'] != playlist['id']) return item;
+      return <String, dynamic>{...item, 'name': name.trim()};
+    }).toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('savedAudioPlaylists', jsonEncode(updated));
+    if (mounted) setState(() => savedAudioPlaylists = updated);
+  }
+
   Future<void> _deleteSavedPlaylist(Map<String, dynamic> playlist) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete playlist?'),
+        content: Text('Delete "${playlist['name'] ?? 'Playlist'}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     final updated = savedAudioPlaylists
         .where((item) => item['id'] != playlist['id'])
         .toList();
@@ -3742,10 +3800,20 @@ class _LibraryTabState extends State<LibraryTab> {
                                 leading: const CircleAvatar(child: Icon(Icons.queue_music)),
                                 title: Text(playlist['name'] as String? ?? 'Playlist'),
                                 subtitle: Text('${tracks.length} tracks'),
-                                trailing: IconButton(
-                                  tooltip: 'Delete playlist',
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () => _deleteSavedPlaylist(playlist),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Rename playlist',
+                                      icon: const Icon(Icons.edit_outlined),
+                                      onPressed: () => _renameSavedPlaylist(playlist),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Delete playlist',
+                                      icon: const Icon(Icons.delete_outline),
+                                      onPressed: () => _deleteSavedPlaylist(playlist),
+                                    ),
+                                  ],
                                 ),
                                 onTap: () {
                                   Navigator.of(sheetContext).pop();
