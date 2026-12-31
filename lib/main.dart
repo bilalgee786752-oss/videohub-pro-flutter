@@ -5809,6 +5809,7 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
   ja.LoopMode loopMode = ja.LoopMode.off;
   double playbackSpeed = 1.0;
   double playerVolume = 1.0;
+  double lastAudibleVolume = 1.0;
   Timer? sleepTimer;
   int? sleepTimerMinutes;
 
@@ -5975,7 +5976,21 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
 
   Future<void> _setPlayerVolume(double volume) async {
     await player.setVolume(volume);
-    if (mounted) setState(() => playerVolume = volume);
+    if (mounted) {
+      setState(() {
+        playerVolume = volume;
+        if (volume > 0) lastAudibleVolume = volume;
+      });
+    }
+  }
+
+  Future<void> _toggleMute() async {
+    if (playerVolume > 0) {
+      lastAudibleVolume = playerVolume;
+      await _setPlayerVolume(0);
+    } else {
+      await _setPlayerVolume(lastAudibleVolume > 0 ? lastAudibleVolume : 1.0);
+    }
   }
 
   Future<void> _setPlaybackSpeed(double speed) async {
@@ -6254,9 +6269,12 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                         const SizedBox(height: 18),
                         Row(
                           children: [
-                            Icon(
-                              playerVolume == 0 ? Icons.volume_off : Icons.volume_down,
-                              size: 20,
+                            IconButton(
+                              tooltip: playerVolume == 0 ? 'Unmute' : 'Mute',
+                              onPressed: _toggleMute,
+                              icon: Icon(playerVolume == 0
+                                  ? Icons.volume_off
+                                  : Icons.volume_down),
                             ),
                             Expanded(
                               child: Slider(
