@@ -3750,6 +3750,63 @@ class _LibraryTabState extends State<LibraryTab> {
     ));
   }
 
+  Future<void> _editSavedPlaylistTracks(Map<String, dynamic> playlist) async {
+    final tracks = (playlist['tracks'] as List? ?? [])
+        .whereType<Map>()
+        .map((track) => Map<String, dynamic>.from(track))
+        .toList();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('Edit ${playlist['name'] ?? 'Playlist'}'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: tracks.isEmpty
+                ? const Text('This playlist has no tracks.')
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: tracks.length,
+                    itemBuilder: (context, index) {
+                      final track = tracks[index];
+                      return ListTile(
+                        dense: true,
+                        title: Text(track['title'] as String? ?? 'Audio',
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        trailing: IconButton(
+                          tooltip: 'Remove track',
+                          icon: const Icon(Icons.remove_circle_outline),
+                          onPressed: () async {
+                            final removed = tracks.removeAt(index);
+                            final updated = savedAudioPlaylists.map((item) {
+                              if (item['id'] != playlist['id']) return item;
+                              return <String, dynamic>{...item, 'tracks': tracks};
+                            }).toList();
+                            final prefs = await SharedPreferences.getInstance();
+                            await prefs.setString('savedAudioPlaylists', jsonEncode(updated));
+                            if (!mounted) return;
+                            setState(() => savedAudioPlaylists = updated);
+                            setDialogState(() {});
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('${removed['title'] ?? 'Track'} removed.')),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _renameSavedPlaylist(Map<String, dynamic> playlist) async {
     final controller = TextEditingController(
       text: playlist['name'] as String? ?? 'Playlist',
@@ -3849,6 +3906,11 @@ class _LibraryTabState extends State<LibraryTab> {
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    IconButton(
+                                      tooltip: 'Edit playlist tracks',
+                                      icon: const Icon(Icons.queue_music),
+                                      onPressed: () => _editSavedPlaylistTracks(playlist),
+                                    ),
                                     IconButton(
                                       tooltip: 'Rename playlist',
                                       icon: const Icon(Icons.edit_outlined),
