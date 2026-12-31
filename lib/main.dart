@@ -5808,6 +5808,8 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
   bool shuffleEnabled = false;
   ja.LoopMode loopMode = ja.LoopMode.off;
   double playbackSpeed = 1.0;
+  Timer? sleepTimer;
+  int? sleepTimerMinutes;
 
   @override
   void initState() {
@@ -5911,6 +5913,19 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
     );
   }
 
+  void _setSleepTimer(int minutes) {
+    sleepTimer?.cancel();
+    if (minutes == 0) {
+      if (mounted) setState(() => sleepTimerMinutes = null);
+      return;
+    }
+    setState(() => sleepTimerMinutes = minutes);
+    sleepTimer = Timer(Duration(minutes: minutes), () async {
+      await player.pause();
+      if (mounted) setState(() => sleepTimerMinutes = null);
+    });
+  }
+
   Future<void> _setPlaybackSpeed(double speed) async {
     await player.setSpeed(speed);
     if (mounted) setState(() => playbackSpeed = speed);
@@ -5940,6 +5955,7 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
   }
 
   Future<void> _disposePlayer() async {
+    sleepTimer?.cancel();
     await player.dispose();
     if (widget.temporaryPreview) {
       for (final file in widget.files) {
@@ -5963,6 +5979,27 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
       appBar: AppBar(
         title: const Text('Music Player'),
         actions: [
+          PopupMenuButton<int>(
+            tooltip: sleepTimerMinutes == null
+                ? 'Sleep timer'
+                : 'Sleep timer: ${sleepTimerMinutes} min',
+            onSelected: _setSleepTimer,
+            itemBuilder: (context) => [
+              const PopupMenuItem<int>(value: 0, child: Text('Cancel sleep timer')),
+              const PopupMenuDivider(),
+              for (final minutes in [15, 30, 45, 60])
+                PopupMenuItem<int>(value: minutes, child: Text('$minutes minutes')),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(
+                Icons.bedtime_outlined,
+                color: sleepTimerMinutes == null
+                    ? null
+                    : Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
           PopupMenuButton<double>(
             tooltip: 'Playback speed',
             initialValue: playbackSpeed,
