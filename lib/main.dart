@@ -5913,6 +5913,41 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
     );
   }
 
+  Future<void> _chooseCustomSleepTimer() async {
+    final controller = TextEditingController();
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Custom sleep timer'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Minutes',
+            hintText: 'Enter 1–180',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = int.tryParse(controller.text.trim());
+              if (value == null || value < 1 || value > 180) return;
+              Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Start timer'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (minutes != null && mounted) _setSleepTimer(minutes);
+  }
+
   void _setSleepTimer(int minutes) {
     sleepTimer?.cancel();
     if (minutes == 0) {
@@ -5983,9 +6018,16 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
             tooltip: sleepTimerMinutes == null
                 ? 'Sleep timer'
                 : 'Sleep timer: ${sleepTimerMinutes} min',
-            onSelected: _setSleepTimer,
+            onSelected: (minutes) {
+              if (minutes == -1) {
+                _chooseCustomSleepTimer();
+              } else {
+                _setSleepTimer(minutes);
+              }
+            },
             itemBuilder: (context) => [
               const PopupMenuItem<int>(value: 0, child: Text('Cancel sleep timer')),
+              const PopupMenuItem<int>(value: -1, child: Text('Custom minutes…')),
               const PopupMenuDivider(),
               for (final minutes in [15, 30, 45, 60])
                 PopupMenuItem<int>(value: minutes, child: Text('$minutes minutes')),
