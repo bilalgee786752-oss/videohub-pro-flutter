@@ -5844,8 +5844,16 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
         initialIndex: widget.initialIndex.clamp(0, sources.length - 1),
       );
       await player.setLoopMode(loopMode);
+      final prefs = await SharedPreferences.getInstance();
+      final savedVolume = (prefs.getDouble('musicPlayerVolume') ?? 1.0)
+          .clamp(0.0, 1.0);
+      await player.setVolume(savedVolume);
       if (!mounted) return;
-      setState(() => loading = false);
+      setState(() {
+        playerVolume = savedVolume;
+        if (savedVolume > 0) lastAudibleVolume = savedVolume;
+        loading = false;
+      });
       unawaited(player.play());
     } catch (error) {
       if (!mounted) return;
@@ -6036,6 +6044,8 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
 
   Future<void> _setPlayerVolume(double volume) async {
     await player.setVolume(volume);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('musicPlayerVolume', volume);
     if (mounted) {
       setState(() {
         playerVolume = volume;
