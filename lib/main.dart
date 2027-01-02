@@ -3534,7 +3534,7 @@ class _DownloadsTabState extends State<DownloadsTab>
           child: Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'My Files',
+              'Media',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
