@@ -5852,14 +5852,18 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
       final savedShuffle = prefs.getBool('musicPlayerShuffle') ?? false;
       final savedVolume = (prefs.getDouble('musicPlayerVolume') ?? 1.0)
           .clamp(0.0, 1.0);
+      final savedSpeed = (prefs.getDouble('musicPlayerSpeed') ?? 1.0)
+          .clamp(0.25, 3.0);
       await player.setLoopMode(savedLoopMode);
       await player.setShuffleModeEnabled(savedShuffle);
       await player.setVolume(savedVolume);
+      await player.setSpeed(savedSpeed);
       if (!mounted) return;
       setState(() {
         loopMode = savedLoopMode;
         shuffleEnabled = savedShuffle;
         playerVolume = savedVolume;
+        playbackSpeed = savedSpeed;
         if (savedVolume > 0) lastAudibleVolume = savedVolume;
         loading = false;
       });
@@ -6074,6 +6078,8 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
 
   Future<void> _setPlaybackSpeed(double speed) async {
     await player.setSpeed(speed);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('musicPlayerSpeed', speed);
     if (mounted) setState(() => playbackSpeed = speed);
   }
 
