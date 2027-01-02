@@ -5843,13 +5843,22 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
         sources,
         initialIndex: widget.initialIndex.clamp(0, sources.length - 1),
       );
-      await player.setLoopMode(loopMode);
       final prefs = await SharedPreferences.getInstance();
+      final savedLoopMode = switch (prefs.getString('musicPlayerLoopMode')) {
+        'all' => ja.LoopMode.all,
+        'one' => ja.LoopMode.one,
+        _ => ja.LoopMode.off,
+      };
+      final savedShuffle = prefs.getBool('musicPlayerShuffle') ?? false;
       final savedVolume = (prefs.getDouble('musicPlayerVolume') ?? 1.0)
           .clamp(0.0, 1.0);
+      await player.setLoopMode(savedLoopMode);
+      await player.setShuffleModeEnabled(savedShuffle);
       await player.setVolume(savedVolume);
       if (!mounted) return;
       setState(() {
+        loopMode = savedLoopMode;
+        shuffleEnabled = savedShuffle;
         playerVolume = savedVolume;
         if (savedVolume > 0) lastAudibleVolume = savedVolume;
         loading = false;
@@ -6071,6 +6080,8 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
   Future<void> _toggleShuffle() async {
     final value = !shuffleEnabled;
     await player.setShuffleModeEnabled(value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('musicPlayerShuffle', value);
     if (mounted) setState(() => shuffleEnabled = value);
   }
 
@@ -6081,6 +6092,12 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
       ja.LoopMode.one => ja.LoopMode.off,
     };
     await player.setLoopMode(next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('musicPlayerLoopMode', switch (next) {
+      ja.LoopMode.all => 'all',
+      ja.LoopMode.one => 'one',
+      ja.LoopMode.off => 'off',
+    });
     if (mounted) setState(() => loopMode = next);
   }
 
