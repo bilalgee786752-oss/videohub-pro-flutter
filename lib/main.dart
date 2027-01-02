@@ -6425,13 +6425,32 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     super.initState();
     controller = VideoPlayerController.file(widget.file);
     controller.addListener(_refresh);
-    controller.initialize().then((_) {
+    _initializePlayer();
+  }
+
+  Future<void> _initializePlayer() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedSpeed = prefs.getDouble('video_playback_speed') ?? 1.0;
       if (!mounted) return;
-      controller.setVolume(volume);
+      playbackSpeed = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0].contains(savedSpeed)
+          ? savedSpeed
+          : 1.0;
+      await controller.initialize();
+      if (!mounted) return;
+      await controller.setVolume(volume);
+      await controller.setPlaybackSpeed(playbackSpeed);
       setState(() => ready = true);
-    }).catchError((_) {
+    } catch (_) {
       if (mounted) setState(() => failed = true);
-    });
+    }
+  }
+
+  Future<void> _setPlaybackSpeed(double speed) async {
+    setState(() => playbackSpeed = speed);
+    await controller.setPlaybackSpeed(speed);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('video_playback_speed', speed);
   }
 
   void _refresh() { if (mounted) setState(() {}); }
@@ -6590,10 +6609,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                               PopupMenuButton<double>(
                                                 tooltip: 'Playback speed',
                                                 initialValue: playbackSpeed,
-                                                onSelected: (speed) {
-                                                  setState(() => playbackSpeed = speed);
-                                                  controller.setPlaybackSpeed(speed);
-                                                },
+                                                onSelected: _setPlaybackSpeed,
                                                 itemBuilder: (_) => [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
                                                     .map((speed) => PopupMenuItem(value: speed, child: Text(speed.toString() + 'x'))
                                                     ).toList(),
