@@ -4620,7 +4620,7 @@ final hasMoreDeviceItems =
       padding: const EdgeInsets.all(20),
       children: [
         const Text(
-          'Settings',
+          'Setting',
           style: TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.bold,
