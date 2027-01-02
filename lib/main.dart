@@ -230,6 +230,7 @@ class _VideoHubHomeState extends State<VideoHubHome> {
   String sourceSuggestedExtension = '';
   bool sourceIsWebPage = false;
   bool sourceIsUnavailable = false;
+  bool sourceIsHls = false;
   bool isCheckingSource = false;
   final Map<DownloadItem, CancelToken> cancelTokens = {};
 
@@ -883,6 +884,10 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       final isUnavailable = statusCode < 200 || statusCode >= 400;
       final contentType = response.headers.value(Headers.contentTypeHeader) ?? 'Unavailable';
       final normalizedType = contentType.toLowerCase().split(';').first.trim();
+      final isHls = uri.path.toLowerCase().endsWith('.m3u8') ||
+          normalizedType == 'application/vnd.apple.mpegurl' ||
+          normalizedType == 'application/x-mpegurl' ||
+          normalizedType == 'audio/mpegurl';
       const mimeExtensions = <String, String>{
         'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac',
         'audio/aacp': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav',
@@ -903,7 +908,9 @@ Future<void> _setAutoPlayEnabled(bool value) async {
       }
       final result = isUnavailable
           ? 'Source check failed (HTTP $statusCode). Check the URL or access permission before queueing.'
-          : isWebPage
+          : isHls
+              ? 'HLS playlist detected. This source needs playlist and variant inspection before it can be downloaded. It will not be queued as a normal media file.'
+              : isWebPage
               ? 'This link appears to be a web page, not a direct media file. Use an authorized direct media URL.'
               : 'Estimated file size: $sizeLabel\nMedia type: $contentType\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\nQuality: Original source quality (no selectable variants reported).';
       if (mounted && urlController.text.trim() == rawUrl) {
@@ -912,6 +919,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
           sourceCheckedUrl = rawUrl;
           sourceIsWebPage = isWebPage;
           sourceIsUnavailable = isUnavailable;
+          sourceIsHls = isHls;
           sourceContentType = normalizedType;
           sourceSuggestedExtension = suggestedExtension;
         });
@@ -923,6 +931,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
           sourceCheckedUrl = rawUrl;
           sourceIsWebPage = false;
           sourceIsUnavailable = false;
+          sourceIsHls = false;
           sourceContentType = '';
           sourceSuggestedExtension = '';
         });
@@ -951,6 +960,9 @@ Future<void> _setAutoPlayEnabled(bool value) async {
                     sourceCheckedUrl = '';
                     sourceIsWebPage = false;
                     sourceIsUnavailable = false;
+                    sourceIsHls = false;
+                    sourceContentType = '';
+                    sourceSuggestedExtension = '';
                   });
                 },
                 decoration: const InputDecoration(
@@ -1001,7 +1013,7 @@ Future<void> _setAutoPlayEnabled(bool value) async {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: isCheckingSource || sourceIsWebPage || sourceIsUnavailable ||
+            onPressed: isCheckingSource || sourceIsWebPage || sourceIsUnavailable || sourceIsHls ||
                     sourceCheckedUrl != urlController.text.trim()
                 ? null
                 : () {
