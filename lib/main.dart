@@ -857,6 +857,53 @@ Future<void> _setAutoPlayEnabled(bool value) async {
     );
   }
 
+  Future<String> _inspectHlsPlaylist(String playlistUrl) async {
+    final response = await dio.get<String>(
+      playlistUrl,
+      options: Options(
+        responseType: ResponseType.plain,
+        followRedirects: true,
+        receiveTimeout: const Duration(seconds: 8),
+        validateStatus: (status) => status != null && status >= 200 && status < 300,
+        headers: const {'Range': 'bytes=0-262143'},
+      ),
+    );
+    final body = response.data ?? '';
+    if (body.length > 262144) return 'HLS playlist exceeds the 256 KB inspection limit.';
+    final lines = body.split(RegExp(r'\r?\n')).map((line) => line.trim()).toList();
+    if (lines.isEmpty || lines.first != '#EXTM3U') return 'HLS URL did not return a valid playlist.';
+    final protected = lines.any((line) => line.startsWith('#EXT-X-KEY:') &&
+        !line.toUpperCase().contains('METHOD=NONE'));
+    if (protected) return 'This playlist signals encrypted/protected media. It is not supported.';
+    final variants = <String>[];
+    final audioTracks = <String>[];
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (line.startsWith('#EXT-X-STREAM-INF:')) {
+        final attrs = line.substring('#EXT-X-STREAM-INF:'.length);
+        final resolution = RegExp(r'RESOLUTION=(\d+x\d+)', caseSensitive: false).firstMatch(attrs)?.group(1);
+        final bandwidth = int.tryParse(RegExp(r'(?:AVERAGE-BANDWIDTH|BANDWIDTH)=(\d+)', caseSensitive: false).firstMatch(attrs)?.group(1) ?? '');
+        var hasChild = false;
+        for (var j = i + 1; j < lines.length; j++) {
+          if (lines[j].isNotEmpty && !lines[j].startsWith('#')) { hasChild = true; break; }
+        }
+        if (hasChild) variants.add(resolution ?? (bandwidth == null ? 'Variant' : (bandwidth ~/ 1000).toString() + ' kbps'));
+      } else if (line.startsWith('#EXT-X-MEDIA:') && line.contains('TYPE=AUDIO')) {
+        final name = RegExp(r'NAME="([^"]+)"').firstMatch(line)?.group(1);
+        final language = RegExp(r'LANGUAGE="([^"]+)"').firstMatch(line)?.group(1);
+        final label = [name, language].whereType<String>().where((v) => v.isNotEmpty).join(' · ');
+        audioTracks.add(label.isEmpty ? 'Audio track' : label);
+      }
+    }
+    if (variants.isEmpty && audioTracks.isEmpty) {
+      return 'Valid HLS media playlist detected. No master-playlist variants or separate audio tracks were listed.\\nHLS segment downloading and playable-file assembly are not implemented yet.';
+    }
+    final parts = <String>[];
+    if (variants.isNotEmpty) parts.add('Video variants: ' + variants.toSet().join(', '));
+    if (audioTracks.isNotEmpty) parts.add('Audio tracks: ' + audioTracks.toSet().join(', '));
+    return parts.join('\\n') + '\\nInspection only: HLS segment downloading and playable-file assembly are not implemented yet.';
+  }
+
   Future<void> _inspectMediaSource() async {
     final rawUrl = urlController.text.trim();
     final uri = Uri.tryParse(rawUrl);
@@ -906,13 +953,20 @@ Future<void> _setAutoPlayEnabled(bool value) async {
         final mb = length / (1024 * 1024);
         sizeLabel = mb >= 1 ? '${mb.toStringAsFixed(2)} MB' : '${(length / 1024).toStringAsFixed(1)} KB';
       }
-      final result = isUnavailable
+      var result = isUnavailable
           ? 'Source check failed (HTTP $statusCode). Check the URL or access permission before queueing.'
           : isHls
-              ? 'HLS playlist detected. This source needs playlist and variant inspection before it can be downloaded. It will not be queued as a normal media file.'
+              ? 'HLS playlist detected. Checking variants...'
               : isWebPage
-              ? 'This link appears to be a web page, not a direct media file. Use an authorized direct media URL.'
-              : 'Estimated file size: $sizeLabel\nMedia type: $contentType\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\nQuality: Original source quality (no selectable variants reported).';
+                  ? 'This link appears to be a web page, not a direct media file. Use an authorized direct media URL.'
+                  : 'Estimated file size: $sizeLabel\nMedia type: $contentType\nResume support: ${acceptsRanges ? 'Reported by source' : 'Not reported'}\nQuality: Original source quality (no selectable variants reported).';
+      if (isHls && !isUnavailable) {
+        try {
+          result = 'HLS playlist detected.\n' + await _inspectHlsPlaylist(rawUrl);
+        } catch (_) {
+          result = 'HLS playlist detected, but its variants could not be inspected. It will not be queued as a normal media file.';
+        }
+      }
       if (mounted && urlController.text.trim() == rawUrl) {
         setState(() {
           sourceInfo = result;
