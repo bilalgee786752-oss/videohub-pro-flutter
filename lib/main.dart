@@ -5810,7 +5810,6 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
   double playbackSpeed = 1.0;
   double playerVolume = 1.0;
   double lastAudibleVolume = 1.0;
-  double playerBalance = 0.0;
   Timer? sleepTimer;
   int? sleepTimerMinutes;
 
@@ -6052,12 +6051,6 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
     } else {
       await _setPlayerVolume(lastAudibleVolume > 0 ? lastAudibleVolume : 1.0);
     }
-  }
-
-  Future<void> _setPlayerBalance(double balance) async {
-    final boundedBalance = balance.clamp(-1.0, 1.0).toDouble();
-    await player.setBalance(boundedBalance);
-    if (mounted) setState(() => playerBalance = boundedBalance);
   }
 
   Future<void> _setPlaybackSpeed(double speed) async {
@@ -6360,36 +6353,6 @@ class _MusicPlayerScreenState extends State<MusicPlayerScreen> {
                             const Icon(Icons.volume_up, size: 20),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            const Icon(Icons.chevron_left, size: 20),
-                            Expanded(
-                              child: Slider(
-                                value: playerBalance,
-                                min: -1,
-                                max: 1,
-                                divisions: 20,
-                                label: playerBalance == 0
-                                    ? 'Center'
-                                    : playerBalance < 0
-                                        ? 'Left'
-                                        : 'Right',
-                                onChanged: _setPlayerBalance,
-                              ),
-                            ),
-                            const Icon(Icons.chevron_right, size: 20),
-                          ],
-                        ),
-                        const Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Left', style: TextStyle(fontSize: 12)),
-                            Text('Audio Balance', style: TextStyle(fontSize: 12)),
-                            Text('Right', style: TextStyle(fontSize: 12)),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
                         StreamBuilder<ja.SequenceState?>(
                           stream: player.sequenceStateStream,
                           builder: (context, snapshot) {
