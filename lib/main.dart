@@ -1157,7 +1157,7 @@ onGoogleSignIn: _signInWithGoogle,
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
-            label: 'Setting',
+            label: 'Settings',
           ),
         ],
       ),
@@ -4620,7 +4620,7 @@ final hasMoreDeviceItems =
       padding: const EdgeInsets.all(20),
       children: [
         const Text(
-          'Setting',
+          'Settings',
           style: TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.bold,
